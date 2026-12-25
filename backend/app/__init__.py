@@ -59,6 +59,10 @@ def create_app(config_override: dict | None = None) -> Flask:
             return jsonify({"error": "API endpoint not found"}), 404
         dist = Path(FRONTEND_DIST_DIR)
         if dist.exists():
+            if path in ("", "index.html"):
+                landing_file = dist / "landing.html"
+                if landing_file.exists():
+                    return send_from_directory(str(dist), "landing.html")
             candidate = dist / path
             if path and candidate.exists() and candidate.is_file():
                 return send_from_directory(str(dist), path)
