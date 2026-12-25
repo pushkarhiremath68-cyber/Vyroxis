@@ -1,82 +1,79 @@
-"""Alert management REST API endpoints."""
+"""Alerts list, detail, and simulated/triage action endpoints backed by Firestore."""
 
-from datetime import datetime, timezone
-import json
+import time
 from flask import Blueprint, g, jsonify, request
-from app.db import get_db, row_to_dict, rows_to_dicts
+from app.firestore_db import get_fs, get_owner_doc, list_owner_docs, utc_now_iso
 from app.utils.auth import auth_required
-from app.utils.validators import VALID_ALERT_STATUSES, clamp_pagination
+from app.utils.validators import VALID_ALERT_ACTIONS, clamp_pagination
 
 alerts_bp = Blueprint("alerts", __name__, url_prefix="/api/alerts")
+
+_ACTION_MAP = {
+    "block_ip_simulated": {
+        "status": "Blocked (Simulated)",
+        "label": "Block IP (Simulated)",
+        "default_note": "Simulated IP block recorded. No real firewall or network rules were modified.",
+    },
+    "resolve": {
+        "status": "Resolved",
+        "label": "Resolve",
+        "default_note": "Alert marked as resolved by operator.",
+    },
+    "false_positive": {
+        "status": "False Positive",
+        "label": "False positive",
+        "default_note": "Alert dismissed as a false positive.",
+    },
+}
+
+_SEV_RANK = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
 
 
 @alerts_bp.route("", methods=["GET"])
 @auth_required
 def list_alerts():
-    db = get_db()
+    uid = g.current_user["uid"]
     page, per_page = clamp_pagination(request.args.get("page"), request.args.get("per_page", 15))
     severity = str(request.args.get("severity", "")).strip()
     status = str(request.args.get("status", "")).strip()
-    search = str(request.args.get("search", "")).strip()
+    search = str(request.args.get("search", "")).strip().lower()
 
-    clauses, params = [], []
-    if severity and severity != "All":
-        clauses.append("a.severity = ?")
-        params.append(severity)
-    if status and status != "All":
-        clauses.append("a.status = ?")
-        params.append(status)
-    if search:
-        like = f"%{search}%"
-        clauses.append("(a.title LIKE ? OR a.message LIKE ? OR COALESCE(t.source_ip, '') LIKE ?)")
-        params.extend([like, like, like])
-
-    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    total = int(
-        db.execute(
-            f"SELECT COUNT(*) AS c FROM alerts a LEFT JOIN threats t ON a.threat_id = t.id {where_sql}",
-            params,
-        ).fetchone()["c"]
+    all_alerts = list_owner_docs("alerts", uid)
+    all_alerts.sort(
+        key=lambda a: (
+            0 if a.get("status") == "Open" else 1,
+            _SEV_RANK.get(a.get("severity"), 9),
+            str(a.get("timestamp") or ""),
+        )
     )
-    offset = (page - 1) * per_page
+    # Sort descending by timestamp within open/severity tiers
+    all_alerts.sort(key=lambda a: (a.get("timestamp") or "", a.get("seq") or 0), reverse=True)
+    all_alerts.sort(key=lambda a: (0 if a.get("status") == "Open" else 1, _SEV_RANK.get(a.get("severity"), 9)))
 
-    rows = rows_to_dicts(
-        db.execute(
-            f"""
-            SELECT a.*,
-                   t.source_ip, t.dest_ip, t.dest_port, t.protocol, t.category,
-                   t.confidence, t.anomaly_score, t.recommended_action, t.feature_contributions_json,
-                   u.full_name AS resolved_by_name
-            FROM alerts a
-            LEFT JOIN threats t ON a.threat_id = t.id
-            LEFT JOIN users u ON a.resolved_by = u.id
-            {where_sql}
-            ORDER BY CASE a.status WHEN 'Open' THEN 0 WHEN 'Acknowledged' THEN 1 ELSE 2 END,
-                     CASE a.severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,
-                     a.id DESC
-            LIMIT ? OFFSET ?
-            """,
-            [*params, per_page, offset],
-        ).fetchall()
-    )
+    open_count = sum(1 for a in all_alerts if a.get("status") == "Open")
 
-    for r in rows:
-        try:
-            r["feature_contributions"] = json.loads(r.pop("feature_contributions_json", "[]") or "[]")
-        except json.JSONDecodeError:
-            r["feature_contributions"] = []
-        r["is_demo"] = bool(r.get("is_demo"))
+    filtered = []
+    for a in all_alerts:
+        if severity and severity != "All" and a.get("severity") != severity:
+            continue
+        if status and status != "All" and a.get("status") != status:
+            continue
+        if search:
+            haystack = " ".join([
+                str(a.get("source_ip", "")),
+                str(a.get("dest_ip", "")),
+                str(a.get("protocol", "")),
+                str(a.get("explanation", "")),
+            ]).lower()
+            if search not in haystack:
+                continue
+        filtered.append(a)
 
-    counts = {
-        "open": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE status = 'Open'").fetchone()["c"]),
-        "acknowledged": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE status = 'Acknowledged'").fetchone()["c"]),
-        "resolved": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE status = 'Resolved'").fetchone()["c"]),
-        "critical_open": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE severity = 'Critical' AND status != 'Resolved'").fetchone()["c"]),
-    }
-
+    total = len(filtered)
+    start = (page - 1) * per_page
     return jsonify({
-        "items": rows,
-        "counts": counts,
+        "items": filtered[start : start + per_page],
+        "open_count": open_count,
         "pagination": {
             "page": page,
             "per_page": per_page,
@@ -86,82 +83,57 @@ def list_alerts():
     }), 200
 
 
-@alerts_bp.route("/<int:alert_id>", methods=["GET"])
+@alerts_bp.route("/<string:alert_id>", methods=["GET"])
 @auth_required
-def get_alert(alert_id: int):
-    db = get_db()
-    row = row_to_dict(
-        db.execute(
-            """
-            SELECT a.*, t.source_ip, t.dest_ip, t.dest_port, t.protocol, t.category,
-                   t.confidence, t.anomaly_score, t.explanation, t.recommended_action,
-                   t.feature_contributions_json, u.full_name AS resolved_by_name
-            FROM alerts a
-            LEFT JOIN threats t ON a.threat_id = t.id
-            LEFT JOIN users u ON a.resolved_by = u.id
-            WHERE a.id = ?
-            """,
-            (alert_id,),
-        ).fetchone()
-    )
+def get_alert(alert_id: str):
+    row = get_owner_doc("alerts", alert_id, g.current_user["uid"])
     if not row:
         return jsonify({"error": "Alert not found"}), 404
-    try:
-        row["feature_contributions"] = json.loads(row.pop("feature_contributions_json", "[]") or "[]")
-    except json.JSONDecodeError:
-        row["feature_contributions"] = []
-    row["is_demo"] = bool(row.get("is_demo"))
     return jsonify(row), 200
 
 
-@alerts_bp.route("/<int:alert_id>", methods=["PATCH"])
+@alerts_bp.route("/<string:alert_id>/actions", methods=["POST"])
 @auth_required
-def update_alert(alert_id: int):
-    db = get_db()
-    existing = db.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone()
-    if not existing:
+def perform_alert_action(alert_id: str):
+    uid = g.current_user["uid"]
+    alert = get_owner_doc("alerts", alert_id, uid)
+    if not alert:
         return jsonify({"error": "Alert not found"}), 404
 
     data = request.get_json(silent=True) or {}
-    new_status = str(data.get("status", "")).strip()
-    if new_status not in VALID_ALERT_STATUSES:
-        return jsonify({"error": f"status must be one of: {', '.join(sorted(VALID_ALERT_STATUSES))}"}), 400
+    action = str(data.get("action", "")).strip()
+    note = str(data.get("note", "")).strip()[:500]
+    if action not in VALID_ALERT_ACTIONS:
+        return jsonify({"error": f"action must be one of: {', '.join(sorted(VALID_ALERT_ACTIONS))}"}), 400
 
-    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    if new_status == "Resolved":
-        db.execute(
-            "UPDATE alerts SET status = ?, resolved_at = ?, resolved_by = ? WHERE id = ?",
-            (new_status, now_iso, g.current_user["id"], alert_id),
-        )
-    else:
-        db.execute(
-            "UPDATE alerts SET status = ?, resolved_at = NULL, resolved_by = NULL WHERE id = ?",
-            (new_status, alert_id),
-        )
-    db.commit()
+    cfg = _ACTION_MAP[action]
+    now = utc_now_iso()
+    db = get_fs()
 
-    updated = row_to_dict(db.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone())
-    updated["is_demo"] = bool(updated.get("is_demo"))
-    return jsonify({"message": f"Alert marked as {new_status}", "alert": updated}), 200
+    patch = {"status": cfg["status"], "updated_at": now}
+    db.collection("alerts").document(alert_id).set(patch, merge=True)
 
+    history_ref = db.collection("action_history").document()
+    history_doc = {
+        "ownerId": uid,
+        "seq": int(time.time() * 1000),
+        "alert_id": alert_id,
+        "source_ip": alert.get("source_ip", ""),
+        "severity": alert.get("severity", "Low"),
+        "action": action,
+        "action_label": cfg["label"],
+        "is_simulated": action == "block_ip_simulated",
+        "new_status": cfg["status"],
+        "note": note or cfg["default_note"],
+        "actor_email": g.current_user.get("email", ""),
+        "actor_name": g.current_user.get("full_name", "Operator"),
+        "created_at": now,
+    }
+    history_ref.set(history_doc)
+    history_doc["id"] = history_ref.id
 
-@alerts_bp.route("/resolve-all", methods=["POST"])
-@auth_required
-def resolve_all_alerts():
-    db = get_db()
-    data = request.get_json(silent=True) or {}
-    severity = str(data.get("severity", "")).strip()
-    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    if severity and severity != "All":
-        cur = db.execute(
-            "UPDATE alerts SET status = 'Resolved', resolved_at = ?, resolved_by = ? WHERE status != 'Resolved' AND severity = ?",
-            (now_iso, g.current_user["id"], severity),
-        )
-    else:
-        cur = db.execute(
-            "UPDATE alerts SET status = 'Resolved', resolved_at = ?, resolved_by = ? WHERE status != 'Resolved'",
-            (now_iso, g.current_user["id"]),
-        )
-    db.commit()
-    return jsonify({"message": f"Resolved {cur.rowcount} alert(s)", "resolved_count": cur.rowcount}), 200
+    return jsonify({
+        "message": f"{cfg['label']} completed." + (" (Simulated only)" if action == "block_ip_simulated" else ""),
+        "alert": {**alert, **patch},
+        "history_entry": history_doc,
+    }), 201

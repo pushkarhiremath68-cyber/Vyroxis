@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "reliable-portfolio-ptpdm",
+    "production": "reliable-portfolio-ptpdm"
+  }
+}

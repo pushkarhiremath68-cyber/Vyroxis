@@ -1,19 +1,25 @@
-"""Input validation helpers for Vyroxis REST API."""
+"""Strict CSV / JSON network log parser and validator for Vyroxis uploads."""
 
+import csv
+from datetime import datetime, timezone
+import io
 import ipaddress
+import json
 from typing import Any
 
+MAX_ROWS = 5000
 VALID_PROTOCOLS = {"TCP", "UDP", "HTTP", "HTTPS", "SSH", "DNS", "ICMP", "TLS", "FTP", "SMTP"}
-VALID_RISK_LEVELS = {"Low", "Medium", "High", "Critical"}
-VALID_ALERT_STATUSES = {"Open", "Acknowledged", "Resolved"}
-VALID_INCIDENT_STATUSES = {"Open", "Investigating", "Contained", "Resolved"}
-VALID_ACTION_TYPES = {
-    "Simulate IP Block",
-    "Rate Limit Source",
-    "Isolate Host (Simulated)",
-    "Flag for Deep Packet Review",
-    "Increase Logging Verbosity",
-    "Unblock IP (Simulated)",
+VALID_ALERT_ACTIONS = {"block_ip_simulated", "resolve", "false_positive"}
+VALID_SEVERITIES = {"Critical", "High", "Medium", "Low"}
+VALID_STATUSES = {"Open", "Blocked (Simulated)", "Resolved", "False Positive"}
+
+REQUIRED_COLUMNS = {"timestamp", "source_ip"}
+NUMERIC_DEFAULTS = {
+    "dest_port": (443, 0, 65535),
+    "packet_count": (1, 1, 10_000_000),
+    "bytes_transferred": (0, 0, 10_000_000_000),
+    "duration_ms": (100.0, 1.0, 86_400_000.0),
+    "failed_attempts": (0, 0, 100_000),
 }
 
 
@@ -27,66 +33,140 @@ def is_valid_ip(value: Any) -> bool:
         return False
 
 
-def parse_positive_int(value: Any, name: str, min_val: int = 0, max_val: int = 100_000_000) -> int:
+def parse_timestamp(value: Any) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        raise ValueError("timestamp is required")
+    normalized = raw.replace("Z", "+00:00").replace(" ", "T")
     try:
-        num = int(value)
+        dt = datetime.fromisoformat(normalized)
+    except ValueError:
+        raise ValueError(f"invalid timestamp '{raw}' (use ISO-8601, e.g. 2026-12-25T10:15:00Z)")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_num(raw: Any, name: str, default: float, min_val: float, max_val: float, is_int: bool = False):
+    if raw is None or str(raw).strip() == "":
+        return int(default) if is_int else float(default)
+    try:
+        val = float(raw)
     except (TypeError, ValueError):
-        raise ValueError(f"{name} must be an integer")
-    if num < min_val or num > max_val:
+        raise ValueError(f"{name} must be numeric (got '{raw}')")
+    if val < min_val or val > max_val:
         raise ValueError(f"{name} must be between {min_val} and {max_val}")
-    return num
+    return int(val) if is_int else round(val, 2)
 
 
-def parse_float(value: Any, name: str, min_val: float = 0.0, max_val: float = 1_000_000.0) -> float:
-    try:
-        num = float(value)
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} must be a number")
-    if num < min_val or num > max_val:
-        raise ValueError(f"{name} must be between {min_val} and {max_val}")
-    return num
+def validate_log_row(row: dict[str, Any], row_num: int) -> tuple[dict[str, Any] | None, str | None]:
+    if not isinstance(row, dict):
+        return None, f"Row {row_num}: expected a JSON object"
 
+    # Normalize keys to lowercase stripped strings
+    norm = {str(k).strip().lower(): v for k, v in row.items() if k is not None}
 
-def validate_event_payload(data: dict) -> tuple[dict, str | None]:
-    if not isinstance(data, dict):
-        return {}, "Request body must be a JSON object"
-    src_ip = str(data.get("source_ip", "")).strip()
-    dst_ip = str(data.get("dest_ip", "")).strip()
-    if not is_valid_ip(src_ip):
-        return {}, "Invalid source_ip format (expected IPv4 or IPv6 address)"
-    if not is_valid_ip(dst_ip):
-        return {}, "Invalid dest_ip format (expected IPv4 or IPv6 address)"
-
-    protocol = str(data.get("protocol", "HTTPS")).strip().upper()
-    if protocol not in VALID_PROTOCOLS:
-        return {}, f"protocol must be one of: {', '.join(sorted(VALID_PROTOCOLS))}"
+    missing = [col for col in REQUIRED_COLUMNS if col not in norm or str(norm[col] or "").strip() == ""]
+    if missing:
+        return None, f"Row {row_num}: missing required field(s): {', '.join(sorted(missing))}"
 
     try:
-        src_port = parse_positive_int(data.get("source_port", 51420), "source_port", 0, 65535)
-        dst_port = parse_positive_int(data.get("dest_port", 443), "dest_port", 0, 65535)
-        packet_count = parse_positive_int(data.get("packet_count", 25), "packet_count", 1, 10_000_000)
-        bytes_transferred = parse_positive_int(data.get("bytes_transferred", 12000), "bytes_transferred", 0, 10_000_000_000)
-        duration_ms = parse_float(data.get("duration_ms", 250.0), "duration_ms", 1.0, 3_600_000.0)
-        failed_attempts = parse_positive_int(data.get("failed_attempts", 0), "failed_attempts", 0, 100_000)
+        timestamp = parse_timestamp(norm.get("timestamp"))
     except ValueError as exc:
-        return {}, str(exc)
+        return None, f"Row {row_num}: {exc}"
 
-    event_type = str(data.get("event_type", "Manual Inspection")).strip()[:80] or "Manual Inspection"
-    flags = str(data.get("flags", "ACK")).strip()[:24] or "ACK"
+    source_ip = str(norm.get("source_ip", "")).strip()
+    if not is_valid_ip(source_ip):
+        return None, f"Row {row_num}: invalid source_ip '{source_ip}'"
+
+    dest_ip_raw = str(norm.get("dest_ip", "") or "").strip()
+    if dest_ip_raw and not is_valid_ip(dest_ip_raw):
+        return None, f"Row {row_num}: invalid dest_ip '{dest_ip_raw}'"
+
+    protocol = str(norm.get("protocol", "TCP") or "TCP").strip().upper()
+    if protocol not in VALID_PROTOCOLS:
+        return None, f"Row {row_num}: unsupported protocol '{protocol}'"
+
+    try:
+        dest_port = _parse_num(norm.get("dest_port"), "dest_port", *NUMERIC_DEFAULTS["dest_port"], is_int=True)
+        packet_count = _parse_num(norm.get("packet_count"), "packet_count", *NUMERIC_DEFAULTS["packet_count"], is_int=True)
+        bytes_transferred = _parse_num(norm.get("bytes_transferred"), "bytes_transferred", *NUMERIC_DEFAULTS["bytes_transferred"], is_int=True)
+        duration_ms = _parse_num(norm.get("duration_ms"), "duration_ms", *NUMERIC_DEFAULTS["duration_ms"], is_int=False)
+        failed_attempts = _parse_num(norm.get("failed_attempts"), "failed_attempts", *NUMERIC_DEFAULTS["failed_attempts"], is_int=True)
+    except ValueError as exc:
+        return None, f"Row {row_num}: {exc}"
 
     return {
-        "source_ip": src_ip,
-        "dest_ip": dst_ip,
-        "source_port": src_port,
-        "dest_port": dst_port,
+        "timestamp": timestamp,
+        "source_ip": source_ip,
+        "dest_ip": dest_ip_raw or "",
         "protocol": protocol,
-        "event_type": event_type,
+        "dest_port": dest_port,
         "packet_count": packet_count,
         "bytes_transferred": bytes_transferred,
         "duration_ms": duration_ms,
         "failed_attempts": failed_attempts,
-        "flags": flags,
     }, None
+
+
+def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[str, Any]], list[str], str]:
+    """Parse and validate CSV or JSON log bytes. Returns (valid_rows, error_messages, file_format)."""
+    lower = (filename or "").lower()
+    if lower.endswith(".csv"):
+        fmt = "csv"
+    elif lower.endswith(".json"):
+        fmt = "json"
+    else:
+        raise ValueError("Unsupported file type. Upload a .csv or .json file.")
+
+    try:
+        text = content_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError("File must be valid UTF-8 text.")
+
+    if not text.strip():
+        raise ValueError("Uploaded file is empty.")
+
+    raw_rows: list[Any]
+    if fmt == "csv":
+        reader = csv.DictReader(io.StringIO(text))
+        if not reader.fieldnames:
+            raise ValueError("CSV file is missing a header row.")
+        headers = {h.strip().lower() for h in reader.fieldnames if h}
+        missing_headers = REQUIRED_COLUMNS - headers
+        if missing_headers:
+            raise ValueError(f"CSV header is missing required column(s): {', '.join(sorted(missing_headers))}")
+        raw_rows = list(reader)
+    else:
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON format: {exc.msg}")
+        if isinstance(parsed, dict) and isinstance(parsed.get("events"), list):
+            raw_rows = parsed["events"]
+        elif isinstance(parsed, list):
+            raw_rows = parsed
+        else:
+            raise ValueError("JSON must be an array of event objects or an object with an 'events' array.")
+
+    if len(raw_rows) == 0:
+        raise ValueError("No log entries found in the uploaded file.")
+    if len(raw_rows) > MAX_ROWS:
+        raise ValueError(f"Too many rows ({len(raw_rows)}). Maximum allowed per upload is {MAX_ROWS}.")
+
+    valid: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for idx, row in enumerate(raw_rows, start=1):
+        clean, err = validate_log_row(row, idx)
+        if err:
+            if len(errors) < 25:
+                errors.append(err)
+            elif len(errors) == 25:
+                errors.append("Additional validation errors omitted.")
+        else:
+            valid.append(clean)
+
+    return valid, errors, fmt
 
 
 def clamp_pagination(page_arg: Any, per_page_arg: Any, max_per_page: int = 100) -> tuple[int, int]:

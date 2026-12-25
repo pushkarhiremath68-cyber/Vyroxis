@@ -1,9 +1,6 @@
 import {
-  ArcElement,
-  BarElement,
   CategoryScale,
   Chart as ChartJS,
-  Filler,
   Legend,
   LinearScale,
   LineElement,
@@ -11,51 +8,39 @@ import {
   Tooltip,
 } from 'chart.js';
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  ArcElement,
-  Filler,
-  Tooltip,
-  Legend
-);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
 
-export const baseChartOptions = {
+export const trendChartOptions = {
   responsive: true,
   maintainAspectRatio: false,
+  animation: false,
   plugins: {
     legend: {
       labels: {
-        color: '#d4d4d8',
-        font: { family: 'Inter, system-ui, sans-serif', size: 11, weight: '500' },
-        usePointStyle: true,
-        boxWidth: 8,
-        padding: 14,
+        color: '#cbd5e1',
+        font: { family: 'Inter, system-ui, sans-serif', size: 12 },
+        boxWidth: 12,
+        padding: 16,
       },
     },
     tooltip: {
-      backgroundColor: 'rgba(10, 10, 12, 0.94)',
-      titleColor: '#ffffff',
-      bodyColor: '#e4e4e7',
-      borderColor: 'rgba(255, 255, 255, 0.22)',
+      backgroundColor: '#0b0f17',
+      titleColor: '#f8fafc',
+      bodyColor: '#cbd5e1',
+      borderColor: '#334155',
       borderWidth: 1,
       padding: 10,
-      cornerRadius: 8,
-      titleFont: { family: 'Inter, system-ui, sans-serif', size: 12, weight: '600' },
-      bodyFont: { family: '"JetBrains Mono", monospace', size: 11 },
+      cornerRadius: 6,
     },
   },
   scales: {
     x: {
-      ticks: { color: '#a1a1aa', font: { family: '"JetBrains Mono", monospace', size: 10 } },
-      grid: { color: 'rgba(255, 255, 255, 0.05)' },
+      ticks: { color: '#94a3b8', font: { family: '"JetBrains Mono", monospace', size: 11 } },
+      grid: { color: 'rgba(148, 163, 184, 0.08)' },
     },
     y: {
-      ticks: { color: '#a1a1aa', font: { family: '"JetBrains Mono", monospace', size: 10 }, precision: 0 },
-      grid: { color: 'rgba(255, 255, 255, 0.07)' },
+      ticks: { color: '#94a3b8', font: { family: '"JetBrains Mono", monospace', size: 11 }, precision: 0 },
+      grid: { color: 'rgba(148, 163, 184, 0.08)' },
       beginAtZero: true,
     },
   },

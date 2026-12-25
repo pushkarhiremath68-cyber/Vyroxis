@@ -1,19 +1,26 @@
-"""Vyroxis Backend Configuration."""
+"""Vyroxis backend configuration (Firebase Auth + Firestore Enterprise)."""
 
+import json
 import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parents[2]  # /home/antigravity/vyroxis
-DATABASE_PATH = Path(os.environ.get("VYROXIS_DB_PATH", str(BASE_DIR / "database" / "vyroxis.db")))
-SCHEMA_PATH = BASE_DIR / "database" / "schema.sql"
+BASE_DIR = Path(__file__).resolve().parents[2]
 FRONTEND_DIST_DIR = BASE_DIR / "frontend" / "dist"
+FIREBASE_CONFIG_PATH = BASE_DIR / "firebase-applet-config.json"
+
+
+def load_firebase_config() -> dict:
+    if FIREBASE_CONFIG_PATH.exists():
+        return json.loads(FIREBASE_CONFIG_PATH.read_text(encoding="utf-8"))
+    return {
+        "projectId": os.environ.get("GOOGLE_CLOUD_PROJECT", ""),
+        "firestoreDatabaseId": os.environ.get("FIRESTORE_DATABASE_ID", "vyroxis-db"),
+    }
 
 
 class Config:
-    SECRET_KEY = os.environ.get("VYROXIS_SECRET_KEY", "vyroxis-dev-secret-change-in-production-2026")
-    TOKEN_EXPIRY_SECONDS = int(os.environ.get("VYROXIS_TOKEN_EXPIRY", 60 * 60 * 12))  # 12 hours
-    DATABASE_PATH = str(DATABASE_PATH)
-    SCHEMA_PATH = str(SCHEMA_PATH)
+    FIREBASE_CONFIG = load_firebase_config()
+    FIREBASE_PROJECT_ID = FIREBASE_CONFIG.get("projectId") or os.environ.get("GOOGLE_CLOUD_PROJECT", "")
+    FIRESTORE_DATABASE_ID = FIREBASE_CONFIG.get("firestoreDatabaseId") or os.environ.get("FIRESTORE_DATABASE_ID", "vyroxis-db")
     JSON_SORT_KEYS = False
-    MAX_CONTENT_LENGTH = 4 * 1024 * 1024  # 4 MB max request body
-    CORS_ORIGINS = os.environ.get("VYROXIS_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5000,http://127.0.0.1:5000").split(",")
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB upload cap

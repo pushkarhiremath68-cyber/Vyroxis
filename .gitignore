@@ -1,6 +1,7 @@
 # Python
 .venv/
 venv/
+vendor/
 __pycache__/
 *.py[cod]
 *$py.class
@@ -12,15 +13,15 @@ frontend/node_modules/
 frontend/dist/
 npm-debug.log*
 
-# SQLite runtime databases (initialized cleanly via database/init_db.py)
-database/*.db
-database/*.db-wal
-database/*.db-shm
-
-# Environment / secrets
+# Local runtime DBs & secrets / API keys
+database/*.db*
 .env
 .env.*
 !.env.example
+firebase-applet-config.json
+frontend/src/firebase-applet-config.json
+*.pem
+*service-account*.json
 
 # OS / IDE
 .DS_Store

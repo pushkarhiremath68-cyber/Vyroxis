@@ -1,29 +1,15 @@
 import axios from 'axios';
-
-const TOKEN_KEY = 'vyroxis_token';
+import { auth } from '../firebase';
 
 const api = axios.create({
   baseURL: '/api',
-  withCredentials: true,
-  headers: { 'Content-Type': 'application/json' },
 });
 
-export function getStoredToken() {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setStoredToken(token) {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
-  }
-}
-
-api.interceptors.request.use((config) => {
-  const token = getStoredToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+api.interceptors.request.use(async (config) => {
+  const currentUser = auth.currentUser;
+  if (currentUser) {
+    const idToken = await currentUser.getIdToken();
+    config.headers.Authorization = `Bearer ${idToken}`;
   }
   return config;
 });
@@ -31,31 +17,20 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
-      setStoredToken(null);
+    if (error?.response?.status === 401) {
       window.dispatchEvent(new CustomEvent('vyroxis:unauthorized'));
     }
     return Promise.reject(error);
   }
 );
 
-export async function downloadReport(type) {
-  const endpoint = type === 'pdf' ? '/reports/export/pdf' : '/reports/export/csv';
-  const ext = type === 'pdf' ? 'pdf' : 'csv';
-  const response = await api.get(endpoint, { responseType: 'blob' });
-  const disposition = response.headers['content-disposition'] || '';
-  const match = disposition.match(/filename="?([^"]+)"?/);
-  const filename = match ? match[1] : `vyroxis_report.${ext}`;
-
-  const url = window.URL.createObjectURL(new Blob([response.data]));
+export function downloadSampleFile(format) {
   const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
+  link.href = `/api/uploads/sample/${format}`;
+  link.setAttribute('download', `vyroxis_sample_logs.${format}`);
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.URL.revokeObjectURL(url);
-  return filename;
 }
 
 export default api;

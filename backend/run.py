@@ -1,4 +1,4 @@
-"""Entrypoint to launch the Vyroxis Flask REST API server."""
+"""Entrypoint to launch the Vyroxis Flask API server locally or on Cloud Run."""
 
 import os
 from pathlib import Path
@@ -13,8 +13,8 @@ from app import create_app  # noqa: E402
 app = create_app()
 
 if __name__ == "__main__":
-    host = os.environ.get("VYROXIS_HOST", "0.0.0.0")
-    port = int(os.environ.get("VYROXIS_PORT", "5000"))
+    port = int(os.environ.get("PORT", os.environ.get("VYROXIS_PORT", "8080")))
+    host = "0.0.0.0" if os.environ.get("K_SERVICE") else "127.0.0.1"
     debug = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
-    print(f"Starting Vyroxis API on http://{host}:{port} (debug={debug})")
+    print(f"Starting Vyroxis API on http://localhost:{port} (debug={debug})")
     app.run(host=host, port=port, debug=debug, threaded=True, use_reloader=False)

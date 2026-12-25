@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// Drafted for the simplified Vyroxis schema (NOT yet released to live vyroxis-db until deploy approval).
+// Collections: users, uploads, events, alerts, action_history
+// Access Matrix (all writes are server-owned via Firebase Admin SDK verifying ID tokens):
+// - /users/{uid}: get = owner only; list/create/update/delete = false
+// - /uploads/{uploadId}: get/list = authenticated owner (resource.data.ownerId == request.auth.uid); write = false
+// - /events/{eventId}: get/list = authenticated owner (resource.data.ownerId == request.auth.uid); write = false
+// - /alerts/{alertId}: get/list = authenticated owner (resource.data.ownerId == request.auth.uid); write = false
+// - /action_history/{actionId}: get/list = authenticated owner (resource.data.ownerId == request.auth.uid); write = false
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    match /uploads/{uploadId} {
+      allow get, list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    match /events/{eventId} {
+      allow get, list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    match /alerts/{alertId} {
+      allow get, list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    match /action_history/{actionId} {
+      allow get, list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
@@ -10,9 +10,9 @@ export function ToastProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const addToast = useCallback((message, variant = 'info', duration = 3600) => {
+  const addToast = useCallback((message, variant = 'info', duration = 3500) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev.slice(-3), { id, message, variant }]);
+    setToasts((prev) => [...prev.slice(-2), { id, message, variant }]);
     if (duration > 0) {
       setTimeout(() => removeToast(id), duration);
     }
@@ -21,31 +21,19 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={{ addToast }}>
       {children}
-      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-[100] flex flex-col gap-2.5 sm:max-w-sm pointer-events-none">
+      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-[100] flex flex-col gap-2 sm:max-w-sm pointer-events-none">
         {toasts.map((t) => {
-          const styles =
-            t.variant === 'success'
-              ? 'border-white/25 bg-[#09090b]/95 text-white'
-              : t.variant === 'error'
-              ? 'border-red-400/40 bg-[#09090b]/95 text-red-200'
-              : 'border-white/20 bg-[#09090b]/95 text-zinc-200';
-          const Icon =
-            t.variant === 'success'
-              ? CheckCircle2
-              : t.variant === 'error'
-              ? AlertTriangle
-              : Info;
+          const border = t.variant === 'error' ? 'border-red-500/60 text-red-200' : 'border-slate-700 text-slate-100';
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur-xl animate-slide-in ${styles}`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-md border bg-surface px-4 py-3 text-xs ${border}`}
             >
-              <Icon className="h-4 w-4 mt-0.5 shrink-0" />
-              <p className="text-xs font-medium leading-relaxed flex-1">{t.message}</p>
+              <span className="flex-1 leading-relaxed">{t.message}</span>
               <button
                 type="button"
                 onClick={() => removeToast(t.id)}
-                className="text-zinc-400 hover:text-white transition-colors"
+                className="text-slate-400 hover:text-white"
                 aria-label="Dismiss notification"
               >
                 <X className="h-3.5 w-3.5" />

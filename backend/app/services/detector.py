@@ -1,0 +1,183 @@
+"""Fit scikit-learn Isolation Forest directly on uploaded network log batches."""
+
+import numpy as np
+from sklearn.ensemble import IsolationForest
+from sklearn.preprocessing import StandardScaler
+
+MIN_ROWS_FOR_DETECTION = 10
+COMMON_PORTS = {80, 443, 53, 22, 25, 123, 5432, 3306, 8080, 587}
+
+FEATURES = [
+    ("packet_count", "Packet Count", True),
+    ("bytes_transferred", "Bytes Transferred", True),
+    ("duration_ms", "Duration (ms)", True),
+    ("failed_attempts", "Failed Attempts", False),
+    ("bytes_per_packet", "Bytes / Packet", True),
+    ("packets_per_sec", "Packets / Sec", True),
+    ("is_unusual_port", "Unusual Port (0/1)", False),
+]
+
+
+def _enrich_features(row: dict) -> dict[str, float]:
+    pkts = max(float(row["packet_count"]), 1.0)
+    bts = max(float(row["bytes_transferred"]), 0.0)
+    dur = max(float(row["duration_ms"]), 1.0)
+    fails = max(float(row["failed_attempts"]), 0.0)
+    port = int(row["dest_port"])
+    return {
+        "packet_count": pkts,
+        "bytes_transferred": bts,
+        "duration_ms": dur,
+        "failed_attempts": fails,
+        "bytes_per_packet": round(bts / pkts, 2),
+        "packets_per_sec": round(pkts / max(dur / 1000.0, 0.01), 2),
+        "is_unusual_port": 0.0 if port in COMMON_PORTS else 1.0,
+    }
+
+
+def _severity_from_score(score: float, anomaly_scores: np.ndarray) -> str:
+    """Assign Critical/High/Medium/Low severity relative to flagged scores in the batch."""
+    if len(anomaly_scores) == 0:
+        return "Medium"
+    min_s = float(np.min(anomaly_scores))
+    span = float(np.max(anomaly_scores) - min_s)
+    if span < 1e-6:
+        return "High" if score < -0.05 else "Medium"
+    rel = (score - min_s) / span  # 0.0 = most anomalous, 1.0 = least anomalous
+    if rel <= 0.25:
+        return "Critical"
+    if rel <= 0.55:
+        return "High"
+    if rel <= 0.85:
+        return "Medium"
+    return "Low"
+
+
+def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[list[dict], list[dict], dict]:
+    """Fit StandardScaler + IsolationForest directly on the uploaded rows.
+
+    Returns (scored_events, alert_candidates, baseline_stats).
+    """
+    if len(rows) < MIN_ROWS_FOR_DETECTION:
+        raise ValueError(
+            f"At least {MIN_ROWS_FOR_DETECTION} valid rows are required to run Isolation Forest (got {len(rows)})."
+        )
+
+    contamination = max(0.01, min(float(contamination), 0.40))
+    enriched = [_enrich_features(r) for r in rows]
+
+    raw_matrix = np.asarray(
+        [[e[key] for key, _, _ in FEATURES] for e in enriched],
+        dtype=float,
+    )
+    proc_matrix = raw_matrix.copy()
+    for col_idx, (_, _, log_scale) in enumerate(FEATURES):
+        if log_scale:
+            proc_matrix[:, col_idx] = np.log1p(np.maximum(proc_matrix[:, col_idx], 0.0))
+
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(proc_matrix)
+
+    model = IsolationForest(
+        n_estimators=150,
+        contamination=contamination,
+        random_state=42,
+        n_jobs=1,
+    )
+    preds = model.fit_predict(X_scaled)
+    scores = model.decision_function(X_scaled)
+
+    # Normal baseline computed strictly from non-anomalous rows (fallback to all rows if needed)
+    normal_mask = preds == 1
+    ref_matrix = raw_matrix[normal_mask] if np.any(normal_mask) else raw_matrix
+
+    baseline = {}
+    for col_idx, (key, label, _) in enumerate(FEATURES):
+        col_vals = ref_matrix[:, col_idx]
+        baseline[key] = {
+            "label": label,
+            "mean": round(float(np.mean(col_vals)), 2),
+            "median": round(float(np.median(col_vals)), 2),
+            "std": round(float(max(np.std(col_vals), 1e-3)), 3),
+        }
+
+    flagged_scores = scores[preds == -1]
+    scored_events: list[dict] = []
+    alerts: list[dict] = []
+
+    for idx, row in enumerate(rows):
+        is_anomaly = bool(preds[idx] == -1)
+        score = round(float(scores[idx]), 4)
+        severity = _severity_from_score(score, flagged_scores) if is_anomaly else "Low"
+
+        event_record = {
+            **row,
+            "derived_features": enriched[idx],
+            "anomaly_score": score,
+            "is_anomaly": is_anomaly,
+            "severity": severity,
+        }
+        scored_events.append(event_record)
+
+        if is_anomaly:
+            comparisons = []
+            reasons = []
+            for col_idx, (key, label, _) in enumerate(FEATURES):
+                obs = round(float(raw_matrix[idx, col_idx]), 2)
+                st = baseline[key]
+                z = (obs - st["mean"]) / st["std"]
+                ratio = round(obs / st["mean"], 1) if st["mean"] > 0 else None
+                comparisons.append({
+                    "feature": key,
+                    "label": label,
+                    "observed": obs,
+                    "normal_mean": st["mean"],
+                    "normal_median": st["median"],
+                    "z_score": round(float(z), 2),
+                })
+                if abs(z) >= 1.5 and (obs != st["mean"]):
+                    if key == "is_unusual_port" and obs == 1.0:
+                        reasons.append(f"unusual destination port ({row['dest_port']})")
+                    elif ratio is not None and ratio >= 1.5:
+                        reasons.append(f"{label.lower()} is {obs:g} vs normal avg {st['mean']:g} ({ratio}×)")
+                    else:
+                        reasons.append(f"{label.lower()} is {obs:g} vs normal avg {st['mean']:g}")
+
+            comparisons.sort(key=lambda c: abs(c["z_score"]), reverse=True)
+            top_reasons = reasons[:3]
+            if top_reasons:
+                explanation = (
+                    f"Flagged by Isolation Forest (score {score}) because "
+                    + "; ".join(top_reasons)
+                    + "."
+                )
+            else:
+                top_f = comparisons[0]
+                explanation = (
+                    f"Flagged by Isolation Forest (score {score}) based on combined feature deviation "
+                    f"(largest difference: {top_f['label']} {top_f['observed']:g} vs normal avg {top_f['normal_mean']:g})."
+                )
+
+            alerts.append({
+                "event_index": idx,
+                "timestamp": row["timestamp"],
+                "source_ip": row["source_ip"],
+                "dest_ip": row["dest_ip"],
+                "dest_port": row["dest_port"],
+                "protocol": row["protocol"],
+                "severity": severity,
+                "anomaly_score": score,
+                "status": "Open",
+                "explanation": explanation,
+                "feature_comparisons": comparisons,
+                "event_values": {
+                    "packet_count": row["packet_count"],
+                    "bytes_transferred": row["bytes_transferred"],
+                    "duration_ms": row["duration_ms"],
+                    "failed_attempts": row["failed_attempts"],
+                    "dest_port": row["dest_port"],
+                    "protocol": row["protocol"],
+                },
+            })
+
+    return scored_events, alerts, baseline

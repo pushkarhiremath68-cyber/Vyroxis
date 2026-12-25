@@ -2,13 +2,13 @@ name: Vyroxis CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, simplified ]
   pull_request:
     branches: [ main ]
 
 jobs:
   backend-tests:
-    name: Backend Tests (Flask + ML)
+    name: Backend Tests (Flask + Isolation Forest)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -24,7 +24,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run pytest suite
-        run: pytest -v tests/test_api.py
+        run: pytest -v tests/test_simplified_api.py
 
   frontend-build:
     name: Frontend Build (React + Vite)
@@ -42,6 +42,9 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
+
+      - name: Copy example Firebase config for build check
+        run: cp ../firebase-applet-config.example.json src/firebase-applet-config.json
 
       - name: Install npm packages
         run: npm ci

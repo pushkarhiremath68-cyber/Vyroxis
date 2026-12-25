@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated operator profile keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "full_name": { "type": "string", "maxLength": 120 },
+        "photo_url": { "type": "string", "maxLength": 500 },
+        "created_at": { "type": "string", "maxLength": 40 },
+        "last_login": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email", "full_name", "created_at", "last_login"]
+    },
+    "Upload": {
+      "title": "Log Upload",
+      "description": "Metadata for an uploaded CSV or JSON network log batch.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "filename": { "type": "string", "maxLength": 120 },
+        "format": { "type": "string", "pattern": "^(csv|json)$" },
+        "contamination": { "type": "number" },
+        "total_rows": { "type": "number" },
+        "valid_rows": { "type": "number" },
+        "skipped_rows": { "type": "number" },
+        "anomalies_found": { "type": "number" },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "filename", "format", "valid_rows", "anomalies_found", "created_at"]
+    },
+    "LogEvent": {
+      "title": "Uploaded Log Event",
+      "description": "Validated network log row scored by Isolation Forest.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "upload_id": { "type": "string", "maxLength": 64 },
+        "timestamp": { "type": "string", "maxLength": 40 },
+        "source_ip": { "type": "string", "maxLength": 64 },
+        "dest_ip": { "type": "string", "maxLength": 64 },
+        "protocol": { "type": "string", "maxLength": 16 },
+        "dest_port": { "type": "number" },
+        "anomaly_score": { "type": "number" },
+        "is_anomaly": { "type": "boolean" },
+        "severity": { "type": "string", "pattern": "^(Critical|High|Medium|Low)$" }
+      },
+      "required": ["ownerId", "upload_id", "timestamp", "source_ip", "is_anomaly", "severity"]
+    },
+    "Alert": {
+      "title": "Alert",
+      "description": "Anomalous event flagged by Isolation Forest with feature comparisons vs normal baseline.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "upload_id": { "type": "string", "maxLength": 64 },
+        "event_id": { "type": "string", "maxLength": 64 },
+        "timestamp": { "type": "string", "maxLength": 40 },
+        "source_ip": { "type": "string", "maxLength": 64 },
+        "severity": { "type": "string", "pattern": "^(Critical|High|Medium|Low)$" },
+        "anomaly_score": { "type": "number" },
+        "status": { "type": "string", "pattern": "^(Open|Blocked \\(Simulated\\)|Resolved|False Positive)$" },
+        "explanation": { "type": "string", "maxLength": 2000 },
+        "created_at": { "type": "string", "maxLength": 40 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "timestamp", "source_ip", "severity", "anomaly_score", "status", "explanation"]
+    },
+    "ActionHistory": {
+      "title": "Action History",
+      "description": "Chronological audit log of actions taken on flagged alerts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "alert_id": { "type": "string", "maxLength": 64 },
+        "source_ip": { "type": "string", "maxLength": 64 },
+        "severity": { "type": "string", "pattern": "^(Critical|High|Medium|Low)$" },
+        "action": { "type": "string", "pattern": "^(block_ip_simulated|resolve|false_positive)$" },
+        "is_simulated": { "type": "boolean" },
+        "new_status": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 500 },
+        "actor_email": { "type": "string", "maxLength": 254 },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "alert_id", "action", "new_status", "created_at"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "UserProfile", "description": "Authenticated operator profiles." },
+    "/uploads/{uploadId}": { "schema": "Upload", "description": "Uploaded CSV/JSON batch summaries." },
+    "/events/{eventId}": { "schema": "LogEvent", "description": "Validated and scored uploaded log events." },
+    "/alerts/{alertId}": { "schema": "Alert", "description": "Flagged anomaly alerts with baseline explanations." },
+    "/action_history/{actionId}": { "schema": "ActionHistory", "description": "Audit log of triage actions taken." }
+  }
+}
