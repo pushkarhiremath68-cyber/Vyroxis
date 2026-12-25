@@ -39,8 +39,8 @@ export default function DashboardPage() {
       {
         label: 'Total Events',
         data: trend.map((t) => t.total),
-        borderColor: '#38bdf8',
-        backgroundColor: '#38bdf8',
+        borderColor: '#f4f4f5',
+        backgroundColor: '#f4f4f5',
         tension: 0.25,
         pointRadius: 3,
       },
@@ -58,7 +58,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-400">Overview of uploaded network log events and detected anomalies.</p>
+        <p className="text-sm text-zinc-300">Overview of uploaded network log events and detected anomalies.</p>
         <div className="flex items-center gap-2">
           <button type="button" onClick={loadData} disabled={loading} className="btn-secondary text-xs">
             <RefreshCw className="h-3.5 w-3.5" />
@@ -72,7 +72,7 @@ export default function DashboardPage() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
           {error}
         </div>
       )}
@@ -80,20 +80,20 @@ export default function DashboardPage() {
       {/* 3 Core KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="panel p-5">
-          <p className="text-xs font-medium text-slate-400">Total Events</p>
+          <p className="text-xs font-medium text-zinc-400">Total Events</p>
           <p className="mt-2 text-3xl font-semibold text-white">
             {loading ? '—' : formatNumber(summary.total_events)}
           </p>
         </div>
         <div className="panel p-5">
-          <p className="text-xs font-medium text-slate-400">Anomalies</p>
+          <p className="text-xs font-medium text-zinc-400">Anomalies</p>
           <p className="mt-2 text-3xl font-semibold text-white">
             {loading ? '—' : formatNumber(summary.anomalies)}
           </p>
         </div>
         <div className="panel p-5">
-          <p className="text-xs font-medium text-slate-400">Open Alerts</p>
-          <p className="mt-2 text-3xl font-semibold text-sky-400">
+          <p className="text-xs font-medium text-zinc-400">Open Alerts</p>
+          <p className="mt-2 text-3xl font-semibold text-white">
             {loading ? '—' : formatNumber(summary.open_alerts)}
           </p>
         </div>
@@ -103,17 +103,17 @@ export default function DashboardPage() {
       <div className="panel p-5">
         <div className="mb-4">
           <h2 className="text-base font-semibold text-white">Events &amp; Anomalies Trend</h2>
-          <p className="text-xs text-slate-400">Grouped across timestamps from your uploaded logs</p>
+          <p className="text-xs text-zinc-400">Grouped across timestamps from your uploaded logs</p>
         </div>
 
         {loading ? (
-          <div className="flex h-64 items-center justify-center text-sm text-slate-400">
+          <div className="flex h-64 items-center justify-center text-sm text-zinc-400">
             Loading trend data...
           </div>
         ) : trend.length === 0 ? (
-          <div className="flex h-64 flex-col items-center justify-center rounded-md border border-dashed border-slate-700 px-4 text-center">
-            <p className="text-sm font-medium text-slate-200">No log data uploaded yet</p>
-            <p className="mt-1 text-xs text-slate-400">
+          <div className="flex h-64 flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.16] bg-black/30 px-4 text-center">
+            <p className="text-sm font-medium text-zinc-100">No log data uploaded yet</p>
+            <p className="mt-1 text-xs text-zinc-400">
               Upload a CSV or JSON file (or download the sample file on Upload &amp; Detect) to run anomaly detection.
             </p>
             <Link to="/upload" className="btn-primary mt-4 text-xs">

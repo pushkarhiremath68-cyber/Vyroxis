@@ -27,18 +27,25 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-canvas px-4 py-8">
-      <div className="panel w-full max-w-sm p-6 sm:p-8">
-        <div className="flex items-center gap-2.5">
-          <Shield className="h-6 w-6 text-sky-400" />
-          <h1 className="text-xl font-semibold tracking-tight text-white">Vyroxis</h1>
+    <div className="relative flex min-h-[100dvh] items-center justify-center bg-transparent px-4 py-8">
+      <div className="w-full max-w-sm rounded-2xl border border-white/[0.15] bg-black/55 p-6 shadow-[0_24px_80px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:p-8">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white/[0.07]">
+            <Shield className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-white">Vyroxis</h1>
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-zinc-400">
+              Cyber Threat Detection
+            </p>
+          </div>
         </div>
-        <p className="mt-3 text-sm leading-relaxed text-slate-400">
+        <p className="mt-4 text-sm leading-relaxed text-zinc-300">
           Upload CSV or JSON network logs, detect anomalies with Isolation Forest, review alerts, and track response actions.
         </p>
 
         {authError && (
-          <div className="mt-4 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200" role="alert">
+          <div className="mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200" role="alert">
             {authError}
           </div>
         )}

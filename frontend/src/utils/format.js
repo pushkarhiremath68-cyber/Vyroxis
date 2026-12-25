@@ -34,15 +34,15 @@ export function severityBadgeClass(level) {
   }
 }
 
-// Status uses neutral slate + sky-blue accent only (no red/amber/green)
+// Status uses crisp neutral white/zinc matching the white-button obsidian UI
 export function statusBadgeClass(status) {
   switch (status) {
     case 'Open':
     case 'Blocked (Simulated)':
-      return 'bg-sky-500/15 text-sky-300 border-sky-500/40';
+      return 'bg-white/10 text-white border-white/30';
     case 'Resolved':
     case 'False Positive':
     default:
-      return 'bg-slate-500/15 text-slate-300 border-slate-600';
+      return 'bg-zinc-500/15 text-zinc-300 border-zinc-600/60';
   }
 }

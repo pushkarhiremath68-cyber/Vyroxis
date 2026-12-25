@@ -71,14 +71,14 @@ export default function UploadPage() {
   return (
     <div className="space-y-6">
       <div className="panel p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
           <div>
             <h2 className="text-base font-semibold text-white">Upload Network Logs</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Accepted formats: <span className="font-mono text-slate-200">.csv</span> or{' '}
-              <span className="font-mono text-slate-200">.json</span> (max 5 MB, 10–5,000 rows).
-              Required columns: <span className="font-mono text-slate-200">timestamp</span>,{' '}
-              <span className="font-mono text-slate-200">source_ip</span>.
+            <p className="mt-1 text-xs text-zinc-400">
+              Accepted formats: <span className="font-mono text-zinc-200">.csv</span> or{' '}
+              <span className="font-mono text-zinc-200">.json</span> (max 5 MB, 10–5,000 rows).
+              Required columns: <span className="font-mono text-zinc-200">timestamp</span>,{' '}
+              <span className="font-mono text-zinc-200">source_ip</span>.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -105,7 +105,7 @@ export default function UploadPage() {
                   setFile(e.target.files?.[0] || null);
                   setError('');
                 }}
-                className="input file:mr-3 file:rounded file:border-0 file:bg-slate-800 file:px-3 file:py-1 file:text-xs file:font-medium file:text-slate-100 hover:file:bg-slate-700"
+                className="input file:mr-3 file:rounded file:border file:border-white/20 file:bg-white/10 file:px-3 file:py-1 file:text-xs file:font-medium file:text-white hover:file:bg-white/20"
               />
             </div>
 
@@ -126,9 +126,9 @@ export default function UploadPage() {
             </div>
           </div>
 
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-zinc-400">
             Optional numeric columns:{' '}
-            <span className="font-mono text-slate-300">
+            <span className="font-mono text-zinc-200">
               dest_ip, protocol, dest_port, packet_count, bytes_transferred, duration_ms, failed_attempts
             </span>
             . Isolation Forest is fitted directly on your uploaded rows.
@@ -143,13 +143,13 @@ export default function UploadPage() {
         </form>
 
         {error && (
-          <div className="mt-4 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
+          <div className="mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
             {error}
           </div>
         )}
 
         {validationErrors.length > 0 && (
-          <div className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
             <p className="font-semibold mb-1.5">Row validation warnings ({validationErrors.length}):</p>
             <ul className="list-disc pl-5 space-y-1">
               {validationErrors.map((msg, i) => (
@@ -160,14 +160,14 @@ export default function UploadPage() {
         )}
 
         {result && (
-          <div className="mt-5 rounded-md border border-sky-500/40 bg-sky-500/10 p-4 text-sm">
+          <div className="mt-5 rounded-lg border border-white/25 bg-white/[0.06] p-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-semibold text-white">Detection Complete — {result.filename}</p>
-                <p className="mt-1 text-xs text-slate-300">
+                <p className="mt-1 text-xs text-zinc-300">
                   Processed <strong className="text-white">{formatNumber(result.valid_rows)}</strong> valid row(s),
                   skipped <strong className="text-white">{formatNumber(result.skipped_rows)}</strong>,
-                  flagged <strong className="text-sky-300">{formatNumber(result.anomalies_found)}</strong> anomaly alert(s).
+                  flagged <strong className="text-white">{formatNumber(result.anomalies_found)}</strong> anomaly alert(s).
                 </p>
               </div>
               <Link to="/alerts" className="btn-primary text-xs">
@@ -180,7 +180,7 @@ export default function UploadPage() {
 
       {/* Upload History */}
       <div className="panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
           <h2 className="text-sm font-semibold text-white">Uploaded Files</h2>
           <button type="button" onClick={loadUploads} disabled={loadingUploads} className="btn-secondary min-h-[32px] px-2.5 py-1 text-xs">
             <RefreshCw className="h-3.5 w-3.5" />
@@ -194,7 +194,7 @@ export default function UploadPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="border-b border-slate-800 bg-canvas">
+            <thead className="border-b border-white/[0.08] bg-black/40">
               <tr>
                 <th className="table-th">File</th>
                 <th className="table-th">Format</th>
@@ -204,28 +204,28 @@ export default function UploadPage() {
                 <th className="table-th">Uploaded</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-white/[0.07]">
               {loadingUploads ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-400">
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-400">
                     Loading uploads...
                   </td>
                 </tr>
               ) : uploads.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-400">
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-400">
                     No files uploaded yet.
                   </td>
                 </tr>
               ) : (
                 uploads.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-800/40">
+                  <tr key={u.id} className="hover:bg-white/[0.04]">
                     <td className="table-td font-medium text-white">{u.filename}</td>
-                    <td className="table-td font-mono uppercase text-xs text-slate-300">{u.format}</td>
+                    <td className="table-td font-mono uppercase text-xs text-zinc-300">{u.format}</td>
                     <td className="table-td font-mono">{formatNumber(u.valid_rows)}</td>
                     <td className="table-td font-mono">{formatNumber(u.skipped_rows)}</td>
-                    <td className="table-td font-mono text-sky-300">{formatNumber(u.anomalies_found)}</td>
-                    <td className="table-td font-mono text-xs text-slate-400">{formatDateTime(u.created_at)}</td>
+                    <td className="table-td font-mono text-white">{formatNumber(u.anomalies_found)}</td>
+                    <td className="table-td font-mono text-xs text-zinc-400">{formatDateTime(u.created_at)}</td>
                   </tr>
                 ))
               )}

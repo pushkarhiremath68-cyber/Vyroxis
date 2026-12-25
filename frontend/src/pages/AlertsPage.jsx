@@ -101,7 +101,7 @@ export default function AlertsPage() {
           className="flex flex-wrap items-center gap-3"
         >
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <input
               type="text"
               value={searchInput}
@@ -157,7 +157,7 @@ export default function AlertsPage() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
           {error}
         </div>
       )}
@@ -166,7 +166,7 @@ export default function AlertsPage() {
       <div className="panel overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="border-b border-slate-800 bg-canvas">
+            <thead className="border-b border-white/[0.08] bg-black/40">
               <tr>
                 <th className="table-th">Time</th>
                 <th className="table-th">Source IP</th>
@@ -176,17 +176,17 @@ export default function AlertsPage() {
                 <th className="table-th text-right">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-white/[0.07]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-zinc-400">
                     Loading alerts...
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center">
-                    <p className="text-sm font-medium text-slate-200">
+                    <p className="text-sm font-medium text-zinc-100">
                       {hasFilters ? 'No alerts match the current filters.' : 'No alerts yet.'}
                     </p>
                     {!hasFilters && (
@@ -198,11 +198,11 @@ export default function AlertsPage() {
                 </tr>
               ) : (
                 items.map((al) => (
-                  <tr key={al.id} className="hover:bg-slate-800/40">
-                    <td className="table-td font-mono text-xs text-slate-300">{formatDateTime(al.timestamp)}</td>
-                    <td className="table-td font-mono text-slate-100">{al.source_ip}</td>
+                  <tr key={al.id} className="hover:bg-white/[0.04]">
+                    <td className="table-td font-mono text-xs text-zinc-300">{formatDateTime(al.timestamp)}</td>
+                    <td className="table-td font-mono text-white">{al.source_ip}</td>
                     <td className="table-td"><SeverityBadge level={al.severity} /></td>
-                    <td className="table-td font-mono text-slate-200">{al.anomaly_score}</td>
+                    <td className="table-td font-mono text-zinc-200">{al.anomaly_score}</td>
                     <td className="table-td"><StatusBadge status={al.status} /></td>
                     <td className="table-td text-right">
                       <button
@@ -244,19 +244,19 @@ export default function AlertsPage() {
               <StatusBadge status={selected.status} />
             </div>
 
-            <div className="rounded-md border border-slate-800 bg-canvas p-4">
-              <p className="text-xs font-medium text-sky-400 mb-1">Why it was flagged</p>
-              <p className="text-sm leading-relaxed text-slate-200">{selected.explanation}</p>
+            <div className="rounded-lg border border-white/[0.10] bg-black/50 p-4">
+              <p className="text-xs font-medium text-white mb-1">Why it was flagged</p>
+              <p className="text-sm leading-relaxed text-zinc-200">{selected.explanation}</p>
             </div>
 
             <div>
-              <h3 className="text-xs font-medium text-slate-400 mb-2">
+              <h3 className="text-xs font-medium text-zinc-400 mb-2">
                 Observed Values vs. Normal Baseline (from this upload)
               </h3>
               <FeatureContributions items={selected.feature_comparisons} />
             </div>
 
-            <div className="border-t border-slate-800 pt-4 space-y-3">
+            <div className="border-t border-white/[0.08] pt-4 space-y-3">
               <div>
                 <label htmlFor="action-note" className="field-label">Optional Note (recorded in History)</label>
                 <input
@@ -270,13 +270,13 @@ export default function AlertsPage() {
               </div>
 
               {actionError && (
-                <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200" role="alert">
+                <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200" role="alert">
                   {actionError}
                 </div>
               )}
 
-              <p className="text-xs text-slate-400">
-                Block IP is <strong className="text-slate-200">simulated only</strong> — no real firewall or network rules are modified.
+              <p className="text-xs text-zinc-400">
+                Block IP is <strong className="text-white">simulated only</strong> — no real firewall or network rules are modified.
               </p>
 
               <div className="flex flex-wrap gap-2.5">

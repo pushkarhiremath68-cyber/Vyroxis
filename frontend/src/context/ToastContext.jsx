@@ -23,17 +23,17 @@ export function ToastProvider({ children }) {
       {children}
       <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-[100] flex flex-col gap-2 sm:max-w-sm pointer-events-none">
         {toasts.map((t) => {
-          const border = t.variant === 'error' ? 'border-red-500/60 text-red-200' : 'border-slate-700 text-slate-100';
+          const border = t.variant === 'error' ? 'border-red-500/60 text-red-200' : 'border-white/20 text-zinc-100';
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-md border bg-surface px-4 py-3 text-xs ${border}`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-lg border bg-black/85 px-4 py-3 text-xs backdrop-blur-md shadow-panel ${border}`}
             >
               <span className="flex-1 leading-relaxed">{t.message}</span>
               <button
                 type="button"
                 onClick={() => removeToast(t.id)}
-                className="text-slate-400 hover:text-white"
+                className="text-zinc-400 hover:text-white"
                 aria-label="Dismiss notification"
               >
                 <X className="h-3.5 w-3.5" />

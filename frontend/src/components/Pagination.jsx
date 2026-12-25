@@ -7,7 +7,7 @@ export default function Pagination({ page, pages, total, perPage, onPageChange }
   const end = Math.min(page * perPage, total);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 px-4 py-3 text-xs text-slate-400">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] px-4 py-3 text-xs text-zinc-400">
       <span>
         Showing {start}–{end} of {total}
       </span>
@@ -20,7 +20,7 @@ export default function Pagination({ page, pages, total, perPage, onPageChange }
         >
           <ChevronLeft className="h-3.5 w-3.5" /> Prev
         </button>
-        <span className="font-mono text-slate-300">
+        <span className="font-mono text-zinc-200">
           {page} / {pages}
         </span>
         <button
