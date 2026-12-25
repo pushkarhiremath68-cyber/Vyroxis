@@ -130,13 +130,13 @@ export default function ThreatDetectionPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         <div className="soc-panel p-4 xl:col-span-2 flex items-start justify-between gap-3">
           <div>
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-cyber-blue">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white">
               <BrainCircuit className="h-3.5 w-3.5" /> Active ML Engine
             </p>
             <p className="mt-1 font-display text-base font-semibold text-white">
               {modelInfo?.model_name || 'Isolation Forest'}
             </p>
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-[11px] text-zinc-400">
               {modelInfo?.total_dataset_rows || 2500} synthetic samples · {modelInfo?.hyperparameters?.n_estimators || 200} trees
             </p>
           </div>
@@ -154,14 +154,14 @@ export default function ThreatDetectionPage() {
         </div>
 
         {[
-          ['Precision*', metrics.precision != null ? `${(metrics.precision * 100).toFixed(1)}%` : '—', 'text-cyber-blue'],
-          ['Recall*', metrics.recall != null ? `${(metrics.recall * 100).toFixed(1)}%` : '—', 'text-cyber-green'],
+          ['Precision*', metrics.precision != null ? `${(metrics.precision * 100).toFixed(1)}%` : '—', 'text-white'],
+          ['Recall*', metrics.recall != null ? `${(metrics.recall * 100).toFixed(1)}%` : '—', 'text-white'],
           ['F1 / ROC-AUC*', metrics.f1_score != null ? `${metrics.f1_score.toFixed(3)} / ${metrics.roc_auc.toFixed(3)}` : '—', 'text-white'],
         ].map(([label, val, cls]) => (
           <div key={label} className="soc-panel p-4">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">{label}</p>
+            <p className="text-[11px] uppercase tracking-wider text-zinc-400">{label}</p>
             <p className={`mt-1.5 font-display text-2xl font-bold ${cls}`}>{val}</p>
-            <p className="mt-0.5 text-[10px] text-slate-500">*Synthetic holdout evaluation</p>
+            <p className="mt-0.5 text-[10px] text-zinc-500">*Synthetic holdout evaluation</p>
           </div>
         ))}
       </div>
@@ -172,7 +172,7 @@ export default function ThreatDetectionPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h2 className="font-display text-base font-semibold text-white">Interactive Traffic Analyzer</h2>
-              <p className="text-xs text-slate-400">Send network metadata directly to Flask + Scikit-learn</p>
+              <p className="text-xs text-zinc-400">Send network metadata directly to Flask + Scikit-learn</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(PRESETS).map(([key, preset]) => (
@@ -180,7 +180,7 @@ export default function ThreatDetectionPage() {
                   key={key}
                   type="button"
                   onClick={() => setForm({ ...preset, save_to_db: form.save_to_db })}
-                  className="rounded-md border border-slate-700/70 bg-navy-950 px-2 py-1 text-[10px] font-medium text-slate-300 hover:border-cyber-blue/60 hover:text-white transition"
+                  className="rounded-md border border-white/[0.14] bg-black/55 px-2 py-1 text-[10px] font-medium text-zinc-300 hover:border-white/60 hover:bg-white/[0.10] hover:text-white transition"
                 >
                   {preset.label}
                 </button>
@@ -200,7 +200,7 @@ export default function ThreatDetectionPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label className="soc-label">Protocol</label>
                 <select className="soc-select w-full text-xs" value={form.protocol} onChange={(e) => setForm({ ...form, protocol: e.target.value })}>
@@ -219,7 +219,7 @@ export default function ThreatDetectionPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label className="soc-label">Packets</label>
                 <input type="number" min="1" className="soc-input font-mono text-xs" value={form.packet_count} onChange={(e) => setForm({ ...form, packet_count: e.target.value })} required />
@@ -235,12 +235,12 @@ export default function ThreatDetectionPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.save_to_db}
                   onChange={(e) => setForm({ ...form, save_to_db: e.target.checked })}
-                  className="rounded border-slate-600 bg-navy-950 text-cyber-blue focus:ring-cyber-blue/40"
+                  className="rounded border-white/25 bg-black/55 text-white focus:ring-white/40 accent-white"
                 />
                 Persist event &amp; trigger alerts in database
               </label>
@@ -261,54 +261,54 @@ export default function ThreatDetectionPage() {
         <div className="soc-panel p-5 xl:col-span-6 flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-display text-base font-semibold text-white">Inference Verdict &amp; Explainability</h2>
-            <span className="flex items-center gap-1 font-mono text-[10px] text-cyber-green">
+            <span className="flex items-center gap-1 font-mono text-[10px] text-white">
               <Cpu className="h-3.5 w-3.5" /> Real-time
             </span>
           </div>
 
           {!result ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-700/70 bg-navy-950/50 p-8 text-center">
-              <Sparkles className="h-8 w-8 text-slate-600 mb-3" />
-              <p className="text-sm font-medium text-slate-300">Ready to Analyze Traffic</p>
-              <p className="mt-1 max-w-xs text-xs text-slate-500">
-                Choose a preset or enter custom traffic metadata, then click <strong className="text-slate-300">Run ML Detection</strong> to inspect anomaly scores and feature attribution.
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.14] bg-white/[0.025] p-8 text-center">
+              <Sparkles className="h-8 w-8 text-zinc-600 mb-3" />
+              <p className="text-sm font-medium text-zinc-300">Ready to Analyze Traffic</p>
+              <p className="mt-1 max-w-xs text-xs text-zinc-500">
+                Choose a preset or enter custom traffic metadata, then click <strong className="text-zinc-300">Run ML Detection</strong> to inspect anomaly scores and feature attribution.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700/60 bg-navy-950/90 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.14] bg-black/60 p-4">
                 <div>
-                  <p className="text-xs font-medium text-slate-400">{result.category}</p>
+                  <p className="text-xs font-medium text-zinc-400">{result.category}</p>
                   <p className="mt-0.5 font-display text-lg font-semibold text-white">{result.title}</p>
                 </div>
                 <SeverityBadge level={result.risk_level} />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-lg border border-slate-800 bg-navy-950/70 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Confidence</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-cyber-green">{result.confidence}%</p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
+                <div className="rounded-lg border border-white/[0.09] bg-white/[0.03] p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-zinc-400">Confidence</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-white">{result.confidence}%</p>
                 </div>
-                <div className="rounded-lg border border-slate-800 bg-navy-950/70 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Anomaly Score</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-sky-300">{result.anomaly_score}</p>
+                <div className="rounded-lg border border-white/[0.09] bg-white/[0.03] p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-zinc-400">Anomaly Score</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-zinc-200">{result.anomaly_score}</p>
                 </div>
-                <div className="rounded-lg border border-slate-800 bg-navy-950/70 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Status</p>
+                <div className="rounded-lg border border-white/[0.09] bg-white/[0.03] p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-zinc-400">Status</p>
                   <p className="mt-1 font-mono text-sm font-bold text-white">{result.detection_status}</p>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-sky-500/25 bg-sky-500/5 p-3.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 mb-1">Why it was flagged / classified</p>
-                <p className="text-xs leading-relaxed text-slate-200">{result.explanation}</p>
-                <p className="mt-2 text-[11px] text-cyber-green">
+              <div className="rounded-lg border border-white/[0.14] bg-white/[0.04] p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-200 mb-1">Why it was flagged / classified</p>
+                <p className="text-xs leading-relaxed text-zinc-100">{result.explanation}</p>
+                <p className="mt-2 text-[11px] text-white">
                   <strong>Recommended:</strong> {result.recommended_action}
                 </p>
               </div>
 
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                   Top Contributing Features
                 </p>
                 <FeatureContributions items={result.feature_contributions} />
@@ -320,7 +320,7 @@ export default function ThreatDetectionPage() {
 
       {/* Flagged Threats Log */}
       <div className="soc-panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.09] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <h2 className="font-display text-sm font-semibold text-white">AI-Detected Threats Archive</h2>
             <DemoBadge compact />
@@ -339,7 +339,7 @@ export default function ThreatDetectionPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="border-b border-slate-800/80 bg-navy-950/70">
+            <thead className="border-b border-white/[0.09] bg-white/[0.03]">
               <tr>
                 <th className="soc-table-th">Threat</th>
                 <th className="soc-table-th">Category</th>
@@ -350,21 +350,21 @@ export default function ThreatDetectionPage() {
                 <th className="soc-table-th">Detected</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-white/[0.06]">
               {threats.map((t) => (
-                <tr key={t.id} className="hover:bg-navy-850/70 transition-colors">
+                <tr key={t.id} className="hover:bg-white/[0.045] transition-colors">
                   <td className="soc-table-td max-w-[230px]">
                     <p className="truncate text-xs font-medium text-white">{t.title}</p>
-                    <p className="truncate text-[11px] text-slate-500">{t.explanation}</p>
+                    <p className="truncate text-[11px] text-zinc-500">{t.explanation}</p>
                   </td>
-                  <td className="soc-table-td text-xs text-slate-300">{t.category}</td>
-                  <td className="soc-table-td font-mono text-xs text-sky-300">
+                  <td className="soc-table-td text-xs text-zinc-300">{t.category}</td>
+                  <td className="soc-table-td font-mono text-xs text-zinc-200">
                     {t.source_ip} → {t.dest_ip}:{t.dest_port}
                   </td>
                   <td className="soc-table-td"><ProtocolTag protocol={t.protocol} /></td>
                   <td className="soc-table-td"><SeverityBadge level={t.severity} /></td>
-                  <td className="soc-table-td font-mono text-xs text-cyber-green">{t.confidence}%</td>
-                  <td className="soc-table-td font-mono text-xs text-slate-400">{formatDateTime(t.detected_at)}</td>
+                  <td className="soc-table-td font-mono text-xs text-white">{t.confidence}%</td>
+                  <td className="soc-table-td font-mono text-xs text-zinc-400">{formatDateTime(t.detected_at)}</td>
                 </tr>
               ))}
             </tbody>

@@ -75,9 +75,9 @@ export default function SettingsPage() {
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
       {/* Main Settings Form */}
       <form onSubmit={handleSave} className="soc-panel p-6 xl:col-span-7 space-y-5">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-4">
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.09] pb-4">
           <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-cyber-blue" />
+            <Sliders className="h-4 w-4 text-white" />
             <h2 className="font-display text-base font-semibold text-white">Detection &amp; Platform Configuration</h2>
           </div>
           {!isAdmin && (
@@ -110,9 +110,9 @@ export default function SettingsPage() {
               disabled={!isAdmin}
               value={form.detection_sensitivity}
               onChange={(e) => setForm({ ...form, detection_sensitivity: e.target.value })}
-              className="w-full accent-cyber-blue"
+              className="w-full accent-white"
             />
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-zinc-500">
               Negative = stricter (fewer alerts) · Positive = more sensitive
             </p>
           </div>
@@ -132,18 +132,18 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="space-y-3 rounded-xl border border-slate-800 bg-navy-950/60 p-4">
+        <div className="space-y-3 rounded-xl border border-white/[0.09] bg-white/[0.03] p-4">
           <label className="flex items-start gap-3 cursor-pointer">
             <input
               type="checkbox"
               disabled={!isAdmin}
               checked={form.auto_incident_high === 'true'}
               onChange={(e) => setForm({ ...form, auto_incident_high: e.target.checked ? 'true' : 'false' })}
-              className="mt-0.5 rounded border-slate-600 bg-navy-950 text-cyber-blue"
+              className="mt-0.5 rounded border-white/25 bg-black/55 text-white"
             />
             <div>
               <p className="text-xs font-semibold text-white">Auto-escalate High severity threats to Incidents</p>
-              <p className="text-[11px] text-slate-400">Critical threats always auto-create an incident record.</p>
+              <p className="text-[11px] text-zinc-400">Critical threats always auto-create an incident record.</p>
             </div>
           </label>
           <label className="flex items-start gap-3 cursor-pointer">
@@ -152,11 +152,11 @@ export default function SettingsPage() {
               disabled={!isAdmin}
               checked={form.demo_mode_enabled === 'true'}
               onChange={(e) => setForm({ ...form, demo_mode_enabled: e.target.checked ? 'true' : 'false' })}
-              className="mt-0.5 rounded border-slate-600 bg-navy-950 text-cyber-green"
+              className="mt-0.5 rounded border-white/25 bg-black/55 text-white"
             />
             <div>
               <p className="text-xs font-semibold text-white">Enable safe Demo Mode simulation fallback</p>
-              <p className="text-[11px] text-slate-400">Keeps all monitoring workflows operational without privileged raw sockets.</p>
+              <p className="text-[11px] text-zinc-400">Keeps all monitoring workflows operational without privileged raw sockets.</p>
             </div>
           </label>
         </div>
@@ -173,50 +173,50 @@ export default function SettingsPage() {
         <div className="soc-panel p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-white">
-              <Radio className="h-4 w-4 text-cyber-green" /> Scapy Network Sensor Status
+              <Radio className="h-4 w-4 text-white" /> Scapy Network Sensor Status
             </h3>
             <DemoBadge compact />
           </div>
-          <div className="rounded-lg border border-slate-800 bg-navy-950/70 p-3.5 text-xs space-y-2">
+          <div className="rounded-lg border border-white/[0.09] bg-white/[0.03] p-3.5 text-xs space-y-2">
             <div className="flex justify-between">
-              <span className="text-slate-400">Scapy Installed</span>
-              <span className={scapy?.installed ? 'text-cyber-green font-mono' : 'text-amber-300 font-mono'}>
+              <span className="text-zinc-400">Scapy Installed</span>
+              <span className={scapy?.installed ? 'text-white font-mono' : 'text-amber-300 font-mono'}>
                 {scapy?.installed ? `Yes (${scapy.version})` : 'Not detected'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Capture Mode</span>
-              <span className="font-mono text-sky-300">{scapy?.mode || 'demo_fallback'}</span>
+              <span className="text-zinc-400">Capture Mode</span>
+              <span className="font-mono text-zinc-200">{scapy?.mode || 'demo_fallback'}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Raw Socket Privilege</span>
-              <span className="font-mono text-slate-200">{scapy?.has_capture_privileges ? 'Granted' : 'Unprivileged (Safe)'}</span>
+              <span className="text-zinc-400">Raw Socket Privilege</span>
+              <span className="font-mono text-zinc-100">{scapy?.has_capture_privileges ? 'Granted' : 'Unprivileged (Safe)'}</span>
             </div>
             {scapy?.interfaces?.length > 0 && (
               <div>
-                <span className="text-slate-400 block mb-1">Detected Interfaces</span>
-                <p className="font-mono text-[11px] text-slate-300">{scapy.interfaces.join(', ')}</p>
+                <span className="text-zinc-400 block mb-1">Detected Interfaces</span>
+                <p className="font-mono text-[11px] text-zinc-300">{scapy.interfaces.join(', ')}</p>
               </div>
             )}
           </div>
-          <p className="text-[11px] leading-relaxed text-slate-400">{scapy?.message}</p>
+          <p className="text-[11px] leading-relaxed text-zinc-400">{scapy?.message}</p>
         </div>
 
         <div className="soc-panel p-5 space-y-2">
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-white">
-            <ShieldCheck className="h-4 w-4 text-cyber-blue" /> Signed-In Operator
+            <ShieldCheck className="h-4 w-4 text-white" /> Signed-In Operator
           </h3>
           <p className="text-sm font-semibold text-white">{user?.full_name}</p>
-          <p className="font-mono text-xs text-slate-400">{user?.email}</p>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-cyber-green">Role: {user?.role}</p>
+          <p className="font-mono text-xs text-zinc-400">{user?.email}</p>
+          <p className="font-mono text-[10px] uppercase tracking-wider text-white">Role: {user?.role}</p>
         </div>
 
         <div className="soc-panel border-red-500/25 p-5 space-y-3">
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-white">
             <Database className="h-4 w-4 text-red-400" /> Demo Database Reset
           </h3>
-          <p className="text-xs text-slate-400">
-            Clear current network events, threats, alerts, incidents, and simulated blocks, then re-seed 80 fresh ML-scored <strong className="text-sky-300">DEMO DATA</strong> records.
+          <p className="text-xs text-zinc-400">
+            Clear current network events, threats, alerts, incidents, and simulated blocks, then re-seed 80 fresh ML-scored <strong className="text-zinc-200">DEMO DATA</strong> records.
           </p>
           <button
             type="button"

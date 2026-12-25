@@ -29,7 +29,7 @@ export const baseChartOptions = {
   plugins: {
     legend: {
       labels: {
-        color: '#94a3b8',
+        color: '#d4d4d8',
         font: { family: 'Inter, system-ui, sans-serif', size: 11, weight: '500' },
         usePointStyle: true,
         boxWidth: 8,
@@ -37,10 +37,10 @@ export const baseChartOptions = {
       },
     },
     tooltip: {
-      backgroundColor: 'rgba(10, 18, 34, 0.96)',
-      titleColor: '#f8fafc',
-      bodyColor: '#cbd5e1',
-      borderColor: 'rgba(56, 189, 248, 0.3)',
+      backgroundColor: 'rgba(10, 10, 12, 0.94)',
+      titleColor: '#ffffff',
+      bodyColor: '#e4e4e7',
+      borderColor: 'rgba(255, 255, 255, 0.22)',
       borderWidth: 1,
       padding: 10,
       cornerRadius: 8,
@@ -50,12 +50,12 @@ export const baseChartOptions = {
   },
   scales: {
     x: {
-      ticks: { color: '#64748b', font: { family: '"JetBrains Mono", monospace', size: 10 } },
-      grid: { color: 'rgba(148, 163, 184, 0.06)' },
+      ticks: { color: '#a1a1aa', font: { family: '"JetBrains Mono", monospace', size: 10 } },
+      grid: { color: 'rgba(255, 255, 255, 0.05)' },
     },
     y: {
-      ticks: { color: '#64748b', font: { family: '"JetBrains Mono", monospace', size: 10 }, precision: 0 },
-      grid: { color: 'rgba(148, 163, 184, 0.08)' },
+      ticks: { color: '#a1a1aa', font: { family: '"JetBrains Mono", monospace', size: 10 }, precision: 0 },
+      grid: { color: 'rgba(255, 255, 255, 0.07)' },
       beginAtZero: true,
     },
   },

@@ -21,14 +21,14 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={{ addToast }}>
       {children}
-      <div className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
+      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-[100] flex flex-col gap-2.5 sm:max-w-sm pointer-events-none">
         {toasts.map((t) => {
           const styles =
             t.variant === 'success'
-              ? 'border-emerald-500/40 bg-navy-900/95 text-emerald-200'
+              ? 'border-white/25 bg-[#09090b]/95 text-white'
               : t.variant === 'error'
-              ? 'border-red-500/40 bg-navy-900/95 text-red-200'
-              : 'border-sky-500/40 bg-navy-900/95 text-sky-100';
+              ? 'border-red-400/40 bg-[#09090b]/95 text-red-200'
+              : 'border-white/20 bg-[#09090b]/95 text-zinc-200';
           const Icon =
             t.variant === 'success'
               ? CheckCircle2
@@ -38,14 +38,14 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur-md animate-slide-in ${styles}`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur-xl animate-slide-in ${styles}`}
             >
               <Icon className="h-4 w-4 mt-0.5 shrink-0" />
               <p className="text-xs font-medium leading-relaxed flex-1">{t.message}</p>
               <button
                 type="button"
                 onClick={() => removeToast(t.id)}
-                className="text-slate-400 hover:text-white transition-colors"
+                className="text-zinc-400 hover:text-white transition-colors"
                 aria-label="Dismiss notification"
               >
                 <X className="h-3.5 w-3.5" />

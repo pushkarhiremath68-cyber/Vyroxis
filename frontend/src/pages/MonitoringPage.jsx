@@ -120,9 +120,9 @@ export default function MonitoringPage() {
       {/* Filter Toolbar */}
       <div className="soc-panel p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <form onSubmit={handleSearchSubmit} className="flex flex-1 flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 min-w-[210px] max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <form onSubmit={handleSearchSubmit} className="flex flex-1 flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[160px] sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
               <input
                 type="text"
                 value={searchInput}
@@ -131,12 +131,12 @@ export default function MonitoringPage() {
                 className="soc-input pl-9 text-xs"
               />
             </div>
-            <button type="submit" className="soc-btn-primary py-2 text-xs">Search</button>
+            <button type="submit" className="soc-btn-primary py-2 text-xs shrink-0">Search</button>
 
             <select
               value={riskLevel}
               onChange={(e) => setRiskLevel(e.target.value)}
-              className="soc-select text-xs"
+              className="soc-select text-xs flex-1 sm:flex-none min-w-[120px]"
               aria-label="Filter by risk level"
             >
               <option value="All">All Risk Levels</option>
@@ -149,7 +149,7 @@ export default function MonitoringPage() {
             <select
               value={protocol}
               onChange={(e) => setProtocol(e.target.value)}
-              className="soc-select text-xs"
+              className="soc-select text-xs flex-1 sm:flex-none min-w-[110px]"
               aria-label="Filter by protocol"
             >
               <option value="ALL">All Protocols</option>
@@ -161,7 +161,7 @@ export default function MonitoringPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="soc-select text-xs"
+              className="soc-select text-xs flex-1 sm:flex-none min-w-[120px]"
               aria-label="Filter by detection status"
             >
               <option value="All">All Statuses</option>
@@ -197,17 +197,17 @@ export default function MonitoringPage() {
 
       {/* Monitoring Table */}
       <div className="soc-panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-white/[0.09] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <h2 className="font-display text-sm font-semibold text-white">Network Traffic Telemetry</h2>
             <DemoBadge compact />
           </div>
-          <span className="font-mono text-xs text-slate-400">{pagination.total} matching event(s)</span>
+          <span className="font-mono text-xs text-zinc-400">{pagination.total} matching event(s)</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="border-b border-slate-800/80 bg-navy-950/70">
+            <thead className="border-b border-white/[0.09] bg-white/[0.03]">
               <tr>
                 <th className="soc-table-th">Source IP</th>
                 <th className="soc-table-th">Destination IP</th>
@@ -219,16 +219,16 @@ export default function MonitoringPage() {
                 <th className="soc-table-th text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-white/[0.06]">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-xs text-slate-400">
+                  <td colSpan={8} className="px-4 py-12 text-center text-xs text-zinc-400">
                     Loading network events...
                   </td>
                 </tr>
               ) : events.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-xs text-slate-500">
+                  <td colSpan={8} className="px-4 py-12 text-center text-xs text-zinc-500">
                     No events match the selected filters.
                   </td>
                 </tr>
@@ -236,26 +236,26 @@ export default function MonitoringPage() {
                 events.map((evt) => (
                   <tr
                     key={evt.id}
-                    className={`transition-colors hover:bg-navy-850/70 ${
+                    className={`transition-colors hover:bg-white/[0.045] ${
                       evt.risk_level === 'Critical' ? 'bg-red-500/[0.03]' : ''
                     }`}
                   >
-                    <td className="soc-table-td font-mono text-xs text-sky-300">{evt.source_ip}</td>
-                    <td className="soc-table-td font-mono text-xs text-slate-300">
-                      {evt.dest_ip}<span className="text-slate-500">:{evt.dest_port}</span>
+                    <td className="soc-table-td font-mono text-xs text-zinc-200">{evt.source_ip}</td>
+                    <td className="soc-table-td font-mono text-xs text-zinc-300">
+                      {evt.dest_ip}<span className="text-zinc-500">:{evt.dest_port}</span>
                     </td>
                     <td className="soc-table-td"><ProtocolTag protocol={evt.protocol} /></td>
-                    <td className="soc-table-td text-xs font-medium text-slate-100 max-w-[155px] truncate">
+                    <td className="soc-table-td text-xs font-medium text-white max-w-[155px] truncate">
                       {evt.event_type}
                     </td>
                     <td className="soc-table-td"><SeverityBadge level={evt.risk_level} /></td>
                     <td className="soc-table-td"><StatusBadge status={evt.detection_status} /></td>
-                    <td className="soc-table-td font-mono text-xs text-slate-400">{formatDateTime(evt.timestamp)}</td>
+                    <td className="soc-table-td font-mono text-xs text-zinc-400">{formatDateTime(evt.timestamp)}</td>
                     <td className="soc-table-td text-right">
                       <button
                         type="button"
                         onClick={() => inspectEvent(evt.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-700/60 bg-navy-950 px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-cyber-blue/60 hover:text-cyber-blue transition"
+                        className="inline-flex items-center gap-1 rounded-md border border-white/[0.14] bg-black/55 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:border-white hover:bg-white hover:text-zinc-950 transition"
                       >
                         <Eye className="h-3.5 w-3.5" /> Inspect
                       </button>
@@ -289,16 +289,16 @@ export default function MonitoringPage() {
               <SeverityBadge level={selectedEvent.risk_level} />
               <StatusBadge status={selectedEvent.detection_status} />
               <DemoBadge />
-              <span className="font-mono text-xs text-slate-300 ml-auto">
-                Confidence: <strong className="text-cyber-green">{selectedEvent.confidence}%</strong> · Score: <strong className="text-sky-300">{selectedEvent.anomaly_score}</strong>
+              <span className="font-mono text-xs text-zinc-300 ml-auto">
+                Confidence: <strong className="text-white">{selectedEvent.confidence}%</strong> · Score: <strong className="text-zinc-200">{selectedEvent.anomaly_score}</strong>
               </span>
             </div>
 
-            <div className="rounded-xl border border-slate-700/60 bg-navy-950/90 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-cyber-blue mb-1">
+            <div className="rounded-xl border border-white/[0.14] bg-black/60 p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-white mb-1">
                 AI Detection Explanation
               </p>
-              <p className="text-sm leading-relaxed text-slate-200">{selectedEvent.explanation}</p>
+              <p className="text-sm leading-relaxed text-zinc-100">{selectedEvent.explanation}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -308,21 +308,21 @@ export default function MonitoringPage() {
                 ['Duration', `${selectedEvent.duration_ms} ms`],
                 ['Failed Logins', selectedEvent.failed_attempts],
               ].map(([k, v]) => (
-                <div key={k} className="rounded-lg border border-slate-800 bg-navy-950/70 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">{k}</p>
+                <div key={k} className="rounded-lg border border-white/[0.09] bg-white/[0.03] p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-zinc-400">{k}</p>
                   <p className="mt-1 font-mono text-sm font-semibold text-white">{v}</p>
                 </div>
               ))}
             </div>
 
             <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-3">
                 Feature Deviation Breakdown
               </h4>
               <FeatureContributions items={selectedEvent.feature_contributions} />
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-800 pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-white/[0.09] pt-4">
               <button
                 type="button"
                 disabled={actionBusy}

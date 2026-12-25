@@ -9,7 +9,7 @@ export function SeverityBadge({ level }) {
       ? 'bg-orange-400'
       : level === 'Medium'
       ? 'bg-amber-400'
-      : 'bg-cyber-green';
+      : 'bg-emerald-400';
 
   return (
     <span
@@ -34,7 +34,7 @@ export function StatusBadge({ status }) {
 export function DemoBadge({ compact = false }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border border-sky-400/35 bg-sky-500/10 font-mono font-semibold uppercase tracking-wider text-sky-300 ${
+      className={`inline-flex items-center gap-1 rounded border border-white/25 bg-white/[0.07] font-mono font-semibold uppercase tracking-wider text-zinc-200 ${
         compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'
       }`}
       title="Synthetic simulated telemetry generated for demonstration"
@@ -46,7 +46,7 @@ export function DemoBadge({ compact = false }) {
 
 export function ProtocolTag({ protocol }) {
   return (
-    <span className="inline-flex items-center rounded bg-navy-800 border border-slate-600/40 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-200">
+    <span className="inline-flex items-center rounded bg-white/[0.06] border border-white/[0.14] px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-100">
       {protocol || 'TCP'}
     </span>
   );

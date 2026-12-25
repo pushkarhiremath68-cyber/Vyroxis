@@ -42,7 +42,7 @@ export default function ReportsPage() {
   if (loading && !report) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-700 border-t-cyber-green" />
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/20 border-t-white" />
       </div>
     );
   }
@@ -55,8 +55,8 @@ export default function ReportsPage() {
     datasets: [
       {
         data: [sev.Critical, sev.High, sev.Medium, sev.Low],
-        backgroundColor: ['#ef4444', '#fb923c', '#f59e0b', '#00e5a3'],
-        borderColor: '#0a1222',
+        backgroundColor: ['#ef4444', '#fb923c', '#f59e0b', '#e4e4e7'],
+        borderColor: '#0c0c0f',
         borderWidth: 3,
       },
     ],
@@ -68,7 +68,7 @@ export default function ReportsPage() {
       {
         label: 'Detected Threats',
         data: (report?.category_breakdown || []).map((c) => c.count),
-        backgroundColor: 'rgba(0, 180, 255, 0.72)',
+        backgroundColor: 'rgba(244, 244, 245, 0.85)', hoverBackgroundColor: '#ffffff',
         borderRadius: 6,
       },
     ],
@@ -83,7 +83,7 @@ export default function ReportsPage() {
             <h2 className="font-display text-lg font-semibold text-white">Executive Security Summary</h2>
             <DemoBadge compact />
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-zinc-400">
             Generated {formatDateTime(report?.generated_at)} · Live SQLite snapshot ready for PDF &amp; CSV download
           </p>
         </div>
@@ -97,7 +97,7 @@ export default function ReportsPage() {
             id="export-csv-btn"
             disabled={downloading === 'csv'}
             onClick={() => handleExport('csv')}
-            className="soc-btn-ghost text-xs py-2 border-emerald-500/40 text-cyber-green hover:bg-emerald-500/10"
+            className="soc-btn-ghost text-xs py-2 border-white/25 text-white hover:bg-white/12"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             {downloading === 'csv' ? 'Exporting...' : 'Export CSV'}
@@ -119,12 +119,12 @@ export default function ReportsPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           ['Total Detected Threats', formatNumber(ov.total_threats), 'text-orange-400'],
-          ['Network Events Logged', formatNumber(ov.total_events), 'text-cyber-blue'],
+          ['Network Events Logged', formatNumber(ov.total_events), 'text-white'],
           ['Total Volume Analyzed', formatBytes(ov.total_bytes_transferred), 'text-white'],
-          ['Alerts Open / Resolved', `${ov.alerts_open || 0} / ${ov.alerts_resolved || 0}`, 'text-cyber-green'],
+          ['Alerts Open / Resolved', `${ov.alerts_open || 0} / ${ov.alerts_resolved || 0}`, 'text-white'],
         ].map(([k, v, cls]) => (
           <div key={k} className="soc-panel p-4">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">{k}</p>
+            <p className="text-[11px] uppercase tracking-wider text-zinc-400">{k}</p>
             <p className={`mt-1.5 font-display text-2xl font-bold ${cls}`}>{v}</p>
           </div>
         ))}
@@ -156,14 +156,14 @@ export default function ReportsPage() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="soc-panel p-5 xl:col-span-5">
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-white mb-4">
-            <Shield className="h-4 w-4 text-cyber-blue" /> Top Flagged Source IPs
+            <Shield className="h-4 w-4 text-white" /> Top Flagged Source IPs
           </h3>
           <div className="space-y-2.5">
             {(report?.top_threat_sources || []).map((s) => (
-              <div key={s.source_ip} className="flex items-center justify-between rounded-lg border border-slate-800 bg-navy-950/70 px-3.5 py-2.5">
-                <span className="font-mono text-xs text-sky-300">{s.source_ip}</span>
+              <div key={s.source_ip} className="flex items-center justify-between rounded-lg border border-white/[0.09] bg-white/[0.03] px-3.5 py-2.5">
+                <span className="font-mono text-xs text-zinc-200">{s.source_ip}</span>
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-300 font-semibold">{s.threat_count} threats</span>
+                  <span className="text-zinc-300 font-semibold">{s.threat_count} threats</span>
                   {s.critical_count > 0 && (
                     <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] text-red-300 font-mono">
                       {s.critical_count} crit
@@ -177,16 +177,16 @@ export default function ReportsPage() {
 
         <div className="soc-panel p-5 xl:col-span-7">
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-white mb-4">
-            <CheckCircle2 className="h-4 w-4 text-cyber-green" /> Recommended Security Improvements
+            <CheckCircle2 className="h-4 w-4 text-white" /> Recommended Security Improvements
           </h3>
           <div className="space-y-3">
             {(report?.recommendations || []).map((rec) => (
-              <div key={rec.title} className="rounded-xl border border-slate-800 bg-navy-950/70 p-3.5">
+              <div key={rec.title} className="rounded-xl border border-white/[0.09] bg-white/[0.03] p-3.5">
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <p className="text-xs font-semibold text-white">{rec.title}</p>
                   <SeverityBadge level={rec.priority} />
                 </div>
-                <p className="text-xs leading-relaxed text-slate-400">{rec.detail}</p>
+                <p className="text-xs leading-relaxed text-zinc-400">{rec.detail}</p>
               </div>
             ))}
           </div>
@@ -195,13 +195,13 @@ export default function ReportsPage() {
 
       {/* Incident History Preview */}
       <div className="soc-panel overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-slate-800/80 px-5 py-3.5">
-          <FileText className="h-4 w-4 text-cyber-blue" />
+        <div className="flex items-center gap-2 border-b border-white/[0.09] px-5 py-3.5">
+          <FileText className="h-4 w-4 text-white" />
           <h3 className="font-display text-sm font-semibold text-white">Incident History Included in Report</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="border-b border-slate-800/80 bg-navy-950/70">
+            <thead className="border-b border-white/[0.09] bg-white/[0.03]">
               <tr>
                 <th className="soc-table-th">ID</th>
                 <th className="soc-table-th">Incident Title</th>
@@ -211,15 +211,15 @@ export default function ReportsPage() {
                 <th className="soc-table-th">Created</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-white/[0.06]">
               {(report?.incident_history || []).map((inc) => (
-                <tr key={inc.id} className="hover:bg-navy-850/60">
-                  <td className="soc-table-td font-mono text-xs text-slate-400">INC-{inc.id}</td>
+                <tr key={inc.id} className="hover:bg-white/[0.04]">
+                  <td className="soc-table-td font-mono text-xs text-zinc-400">INC-{inc.id}</td>
                   <td className="soc-table-td text-xs font-medium text-white">{inc.title}</td>
-                  <td className="soc-table-td font-mono text-xs text-sky-300">{inc.source_ip || '—'}</td>
+                  <td className="soc-table-td font-mono text-xs text-zinc-200">{inc.source_ip || '—'}</td>
                   <td className="soc-table-td"><SeverityBadge level={inc.severity} /></td>
                   <td className="soc-table-td"><StatusBadge status={inc.status} /></td>
-                  <td className="soc-table-td font-mono text-xs text-slate-400">{formatDateTime(inc.created_at)}</td>
+                  <td className="soc-table-td font-mono text-xs text-zinc-400">{formatDateTime(inc.created_at)}</td>
                 </tr>
               ))}
             </tbody>

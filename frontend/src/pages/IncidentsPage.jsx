@@ -128,9 +128,9 @@ export default function IncidentsPage() {
   return (
     <div className="space-y-5">
       {/* Safety Disclaimer Banner */}
-      <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-xs text-sky-100 flex flex-wrap items-center justify-between gap-2">
+      <div className="rounded-xl border border-white/[0.14] bg-white/[0.04] px-4 py-3 text-xs text-zinc-200 flex flex-wrap items-center justify-between gap-2">
         <span>
-          <strong className="text-cyber-blue">Safe Simulation Mode:</strong> Defensive actions and IP blocks are simulated strictly inside the Vyroxis database. No live firewall rules or network interfaces are modified.
+          <strong className="text-white">Safe Simulation Mode:</strong> Defensive actions and IP blocks are simulated strictly inside the Vyroxis database. No live firewall rules or network interfaces are modified.
         </span>
         <DemoBadge compact />
       </div>
@@ -140,11 +140,11 @@ export default function IncidentsPage() {
         {[
           ['Open Incidents', counts.open, 'text-red-400'],
           ['Investigating', counts.investigating, 'text-amber-300'],
-          ['Contained', counts.contained, 'text-sky-300'],
-          ['Blocked IPs (Sim)', blockedIps.length, 'text-cyber-green'],
+          ['Contained', counts.contained, 'text-zinc-200'],
+          ['Blocked IPs (Sim)', blockedIps.length, 'text-white'],
         ].map(([label, val, cls]) => (
           <div key={label} className="soc-panel p-4">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">{label}</p>
+            <p className="text-[11px] uppercase tracking-wider text-zinc-400">{label}</p>
             <p className={`mt-1.5 font-display text-2xl font-bold ${cls}`}>{val}</p>
           </div>
         ))}
@@ -152,12 +152,12 @@ export default function IncidentsPage() {
 
       {/* Tab Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-slate-700/60 bg-navy-950 p-1">
+        <div className="inline-flex rounded-lg border border-white/[0.14] bg-black/55 p-1">
           <button
             type="button"
             onClick={() => setTab('incidents')}
             className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-              tab === 'incidents' ? 'bg-cyber-blue text-navy-950' : 'text-slate-400 hover:text-white'
+              tab === 'incidents' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             <ShieldAlert className="h-3.5 w-3.5" /> Incidents Queue
@@ -166,7 +166,7 @@ export default function IncidentsPage() {
             type="button"
             onClick={() => setTab('history')}
             className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-              tab === 'history' ? 'bg-cyber-blue text-navy-950' : 'text-slate-400 hover:text-white'
+              tab === 'history' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             <History className="h-3.5 w-3.5" /> Response History &amp; Blocked IPs
@@ -188,7 +188,7 @@ export default function IncidentsPage() {
         <div className="soc-panel overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead className="border-b border-slate-800/80 bg-navy-950/70">
+              <thead className="border-b border-white/[0.09] bg-white/[0.03]">
                 <tr>
                   <th className="soc-table-th">ID</th>
                   <th className="soc-table-th">Title</th>
@@ -200,13 +200,13 @@ export default function IncidentsPage() {
                   <th className="soc-table-th text-right">Respond</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-white/[0.06]">
                 {incidents.map((inc) => (
-                  <tr key={inc.id} className="hover:bg-navy-850/70 transition-colors">
-                    <td className="soc-table-td font-mono text-xs text-slate-400">INC-{inc.id}</td>
+                  <tr key={inc.id} className="hover:bg-white/[0.045] transition-colors">
+                    <td className="soc-table-td font-mono text-xs text-zinc-400">INC-{inc.id}</td>
                     <td className="soc-table-td text-xs font-medium text-white max-w-[230px] truncate">{inc.title}</td>
                     <td className="soc-table-td font-mono text-xs">
-                      <span className="text-sky-300">{inc.source_ip || '—'}</span>
+                      <span className="text-zinc-200">{inc.source_ip || '—'}</span>
                       {inc.source_ip_blocked && (
                         <span className="ml-2 rounded bg-red-500/15 border border-red-500/35 px-1.5 py-0.5 text-[9px] text-red-300">
                           BLOCKED
@@ -215,8 +215,8 @@ export default function IncidentsPage() {
                     </td>
                     <td className="soc-table-td"><SeverityBadge level={inc.severity} /></td>
                     <td className="soc-table-td"><StatusBadge status={inc.status} /></td>
-                    <td className="soc-table-td font-mono text-xs text-slate-300">{inc.actions_count || 0}</td>
-                    <td className="soc-table-td font-mono text-xs text-slate-400">{formatDateTime(inc.updated_at)}</td>
+                    <td className="soc-table-td font-mono text-xs text-zinc-300">{inc.actions_count || 0}</td>
+                    <td className="soc-table-td font-mono text-xs text-zinc-400">{formatDateTime(inc.updated_at)}</td>
                     <td className="soc-table-td text-right">
                       <button
                         type="button"
@@ -230,7 +230,7 @@ export default function IncidentsPage() {
                 ))}
                 {incidents.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-xs text-slate-500">
+                    <td colSpan={8} className="py-12 text-center text-xs text-zinc-500">
                       No incidents found for the selected filter.
                     </td>
                   </tr>
@@ -255,7 +255,7 @@ export default function IncidentsPage() {
               Simulated Blocked IPs
             </h3>
             {blockedIps.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4">No IPs are currently blocked in demo mode.</p>
+              <p className="text-xs text-zinc-500 py-4">No IPs are currently blocked in demo mode.</p>
             ) : (
               <div className="space-y-2">
                 {blockedIps.map((ip) => (
@@ -267,7 +267,7 @@ export default function IncidentsPage() {
                     <button
                       type="button"
                       onClick={() => handleUnblockIp(ip)}
-                      className="inline-flex items-center gap-1 rounded border border-slate-600/60 bg-navy-950 px-2 py-1 text-[10px] font-medium text-slate-300 hover:border-cyber-green hover:text-cyber-green transition"
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.18] bg-black/55 px-2 py-1 text-[10px] font-medium text-zinc-200 hover:border-white hover:bg-white hover:text-zinc-950 transition"
                     >
                       <Unlock className="h-3 w-3" /> Unblock
                     </button>
@@ -279,12 +279,12 @@ export default function IncidentsPage() {
 
           {/* Audit Log */}
           <div className="soc-panel overflow-hidden xl:col-span-8">
-            <div className="border-b border-slate-800/80 px-5 py-3.5">
+            <div className="border-b border-white/[0.09] px-5 py-3.5">
               <h3 className="font-display text-sm font-semibold text-white">Incident Response Action History</h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
-                <thead className="border-b border-slate-800/80 bg-navy-950/70">
+                <thead className="border-b border-white/[0.09] bg-white/[0.03]">
                   <tr>
                     <th className="soc-table-th">Action</th>
                     <th className="soc-table-th">Target IP</th>
@@ -293,22 +293,22 @@ export default function IncidentsPage() {
                     <th className="soc-table-th">Time</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-white/[0.06]">
                   {responses.map((ra) => (
-                    <tr key={ra.id} className="hover:bg-navy-850/60">
+                    <tr key={ra.id} className="hover:bg-white/[0.04]">
                       <td className="soc-table-td">
                         <p className="text-xs font-medium text-white">{ra.action_type}</p>
-                        <p className="text-[10px] text-slate-400 truncate max-w-[175px]">{ra.notes || ra.description}</p>
+                        <p className="text-[10px] text-zinc-400 truncate max-w-[175px]">{ra.notes || ra.description}</p>
                       </td>
-                      <td className="soc-table-td font-mono text-xs text-sky-300">{ra.target_ip || '—'}</td>
+                      <td className="soc-table-td font-mono text-xs text-zinc-200">{ra.target_ip || '—'}</td>
                       <td className="soc-table-td"><StatusBadge status={ra.status} /></td>
-                      <td className="soc-table-td text-xs text-slate-300">{ra.approved_by_name || 'System'}</td>
-                      <td className="soc-table-td font-mono text-xs text-slate-400">{formatDateTime(ra.created_at)}</td>
+                      <td className="soc-table-td text-xs text-zinc-300">{ra.approved_by_name || 'System'}</td>
+                      <td className="soc-table-td font-mono text-xs text-zinc-400">{formatDateTime(ra.created_at)}</td>
                     </tr>
                   ))}
                   {responses.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-xs text-slate-500">
+                      <td colSpan={5} className="py-8 text-center text-xs text-zinc-500">
                         No defensive actions recorded yet.
                       </td>
                     </tr>
@@ -341,14 +341,14 @@ export default function IncidentsPage() {
               )}
             </div>
 
-            <div className="rounded-xl border border-slate-700/60 bg-navy-950 p-4 text-xs leading-relaxed text-slate-200">
+            <div className="rounded-xl border border-white/[0.14] bg-black/55 p-4 text-xs leading-relaxed text-zinc-100">
               {selected.description}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {/* Update investigation state */}
-              <form onSubmit={handleUpdateIncident} className="rounded-xl border border-slate-800 bg-navy-950/60 p-4 space-y-3">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-cyber-blue">
+              <form onSubmit={handleUpdateIncident} className="rounded-xl border border-white/[0.09] bg-white/[0.03] p-4 space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
                   Investigation Status
                 </h4>
                 <div>
@@ -376,8 +376,8 @@ export default function IncidentsPage() {
               </form>
 
               {/* Approve simulated defensive action */}
-              <form onSubmit={handleApproveAction} className="rounded-xl border border-slate-800 bg-navy-950/60 p-4 space-y-3">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-cyber-green">
+              <form onSubmit={handleApproveAction} className="rounded-xl border border-white/[0.09] bg-white/[0.03] p-4 space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
                   Approve Defensive Action (Simulated)
                 </h4>
                 <div>
@@ -414,18 +414,18 @@ export default function IncidentsPage() {
 
             {selected.response_actions?.length > 0 && (
               <div>
-                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                   Incident Action Timeline
                 </h4>
                 <div className="space-y-2">
                   {selected.response_actions.map((a) => (
-                    <div key={a.id} className="flex items-start justify-between gap-3 rounded-lg border border-slate-800 bg-navy-950/70 px-3 py-2 text-xs">
+                    <div key={a.id} className="flex items-start justify-between gap-3 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-xs">
                       <div>
                         <span className="font-semibold text-white">{a.action_type}</span>
-                        {a.target_ip && <span className="ml-2 font-mono text-sky-300">{a.target_ip}</span>}
-                        <p className="text-[11px] text-slate-400 mt-0.5">{a.notes || a.description}</p>
+                        {a.target_ip && <span className="ml-2 font-mono text-zinc-200">{a.target_ip}</span>}
+                        <p className="text-[11px] text-zinc-400 mt-0.5">{a.notes || a.description}</p>
                       </div>
-                      <span className="font-mono text-[10px] text-slate-500 shrink-0">{formatDateTime(a.created_at)}</span>
+                      <span className="font-mono text-[10px] text-zinc-500 shrink-0">{formatDateTime(a.created_at)}</span>
                     </div>
                   ))}
                 </div>

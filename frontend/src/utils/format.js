@@ -46,7 +46,7 @@ export function severityBadgeClass(level) {
       return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
     case 'Low':
     default:
-      return 'bg-emerald-500/15 text-cyber-green border-emerald-500/30';
+      return 'bg-emerald-500/12 text-emerald-300 border-emerald-400/30';
   }
 }
 
@@ -55,23 +55,23 @@ export function statusBadgeClass(status) {
     case 'Resolved':
     case 'Mitigated':
     case 'Normal':
-      return 'bg-emerald-500/15 text-cyber-green border-emerald-500/30';
+      return 'bg-emerald-500/12 text-emerald-300 border-emerald-400/30';
     case 'Contained':
     case 'Blocked (Simulated)':
     case 'Simulated':
-      return 'bg-sky-500/15 text-sky-300 border-sky-500/35';
+      return 'bg-white/[0.08] text-white border-white/25';
     case 'Investigating':
     case 'Acknowledged':
     case 'Approved':
-      return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+      return 'bg-amber-500/12 text-amber-300 border-amber-400/30';
     case 'Flagged':
     case 'Open':
-      return 'bg-red-500/15 text-red-300 border-red-500/35';
+      return 'bg-red-500/12 text-red-300 border-red-400/30';
     case 'Suspicious':
-      return 'bg-orange-500/15 text-orange-300 border-orange-500/35';
+      return 'bg-orange-500/12 text-orange-300 border-orange-400/30';
     case 'Reverted':
-      return 'bg-slate-600/20 text-slate-300 border-slate-500/35';
+      return 'bg-white/[0.04] text-zinc-400 border-white/15';
     default:
-      return 'bg-slate-700/30 text-slate-300 border-slate-600/40';
+      return 'bg-white/[0.06] text-zinc-300 border-white/15';
   }
 }

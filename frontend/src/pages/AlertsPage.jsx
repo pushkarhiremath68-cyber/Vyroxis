@@ -107,10 +107,10 @@ export default function AlertsPage() {
           ['Critical Unresolved', counts.critical_open, 'text-red-400'],
           ['Open Alerts', counts.open, 'text-orange-400'],
           ['Acknowledged', counts.acknowledged, 'text-amber-300'],
-          ['Resolved', counts.resolved, 'text-cyber-green'],
+          ['Resolved', counts.resolved, 'text-white'],
         ].map(([lbl, val, cls]) => (
           <div key={lbl} className="soc-panel p-4">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">{lbl}</p>
+            <p className="text-[11px] uppercase tracking-wider text-zinc-400">{lbl}</p>
             <p className={`mt-1.5 font-display text-2xl font-bold ${cls}`}>{val}</p>
           </div>
         ))}
@@ -126,8 +126,8 @@ export default function AlertsPage() {
               onClick={() => setSeverity(lvl)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition ${
                 severity === lvl
-                  ? 'border-cyber-blue bg-cyber-blue/15 text-white'
-                  : 'border-slate-700/60 bg-navy-950 text-slate-400 hover:text-white'
+                  ? 'border-white bg-white text-zinc-950 font-semibold'
+                  : 'border-white/[0.14] bg-black/55 text-zinc-400 hover:text-white'
               }`}
             >
               {lvl}
@@ -149,13 +149,13 @@ export default function AlertsPage() {
             }}
             className="relative"
           >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search alert or IP..."
-              className="soc-input pl-8 py-1.5 text-xs w-52"
+              className="soc-input pl-8 py-1.5 text-xs w-full sm:w-52"
             />
           </form>
           <button
@@ -164,7 +164,7 @@ export default function AlertsPage() {
             disabled={counts.open + counts.acknowledged === 0}
             className="soc-btn-ghost py-1.5 text-xs"
           >
-            <CheckCheck className="h-3.5 w-3.5 text-cyber-green" />
+            <CheckCheck className="h-3.5 w-3.5 text-white" />
             Resolve {severity !== 'All' ? severity : 'All Open'}
           </button>
         </div>
@@ -172,36 +172,36 @@ export default function AlertsPage() {
 
       {/* Alerts List */}
       <div className="soc-panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-white/[0.09] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-cyber-blue" />
+            <Bell className="h-4 w-4 text-white" />
             <h2 className="font-display text-sm font-semibold text-white">Alert Notifications</h2>
             <DemoBadge compact />
           </div>
-          <span className="font-mono text-xs text-slate-400">{pagination.total} alert(s)</span>
+          <span className="font-mono text-xs text-zinc-400">{pagination.total} alert(s)</span>
         </div>
 
-        <div className="divide-y divide-slate-800/60">
+        <div className="divide-y divide-white/[0.06]">
           {loading ? (
-            <p className="py-12 text-center text-xs text-slate-400">Loading alerts...</p>
+            <p className="py-12 text-center text-xs text-zinc-400">Loading alerts...</p>
           ) : alerts.length === 0 ? (
-            <p className="py-12 text-center text-xs text-slate-500">No alerts match the current filters.</p>
+            <p className="py-12 text-center text-xs text-zinc-500">No alerts match the current filters.</p>
           ) : (
             alerts.map((al) => (
               <div
                 key={al.id}
-                className="flex flex-col gap-3 px-5 py-4 transition hover:bg-navy-850/60 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 px-5 py-4 transition hover:bg-white/[0.04] md:flex-row md:items-center md:justify-between"
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <SeverityBadge level={al.severity} />
                     <StatusBadge status={al.status} />
-                    <span className="font-mono text-[11px] text-slate-500">ALT-{al.id}</span>
-                    {al.source_ip && <span className="font-mono text-[11px] text-sky-300">{al.source_ip}</span>}
-                    <span className="font-mono text-[11px] text-slate-500">{formatDateTime(al.created_at)}</span>
+                    <span className="font-mono text-[11px] text-zinc-500">ALT-{al.id}</span>
+                    {al.source_ip && <span className="font-mono text-[11px] text-zinc-200">{al.source_ip}</span>}
+                    <span className="font-mono text-[11px] text-zinc-500">{formatDateTime(al.created_at)}</span>
                   </div>
                   <p className="text-sm font-semibold text-white">{al.title}</p>
-                  <p className="text-xs text-slate-400 line-clamp-2">{al.message}</p>
+                  <p className="text-xs text-zinc-400 line-clamp-2">{al.message}</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -261,19 +261,19 @@ export default function AlertsPage() {
               <StatusBadge status={selectedAlert.status} />
               <DemoBadge />
               {selectedAlert.confidence != null && (
-                <span className="ml-auto font-mono text-xs text-cyber-green">
+                <span className="ml-auto font-mono text-xs text-white">
                   ML Confidence: {selectedAlert.confidence}%
                 </span>
               )}
             </div>
 
-            <div className="rounded-xl border border-slate-700/60 bg-navy-950 p-4 text-xs leading-relaxed text-slate-200">
+            <div className="rounded-xl border border-white/[0.14] bg-black/55 p-4 text-xs leading-relaxed text-zinc-100">
               {selectedAlert.message}
             </div>
 
             {selectedAlert.recommended_action && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs text-emerald-200">
-                <strong className="uppercase tracking-wider text-[10px] block mb-1 text-cyber-green">
+              <div className="rounded-xl border border-white/[0.14] bg-white/[0.04] p-3.5 text-xs text-zinc-200">
+                <strong className="uppercase tracking-wider text-[10px] block mb-1 text-white">
                   Recommended Defensive Action
                 </strong>
                 {selectedAlert.recommended_action}
@@ -282,14 +282,14 @@ export default function AlertsPage() {
 
             {selectedAlert.feature_contributions?.length > 0 && (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                   Feature Attribution
                 </p>
                 <FeatureContributions items={selectedAlert.feature_contributions} />
               </div>
             )}
 
-            <div className="flex flex-wrap justify-end gap-2.5 border-t border-slate-800 pt-4">
+            <div className="flex flex-wrap justify-end gap-2.5 border-t border-white/[0.09] pt-4">
               <button
                 type="button"
                 onClick={() => escalateAlert(selectedAlert)}
