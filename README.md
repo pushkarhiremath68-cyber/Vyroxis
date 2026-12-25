@@ -1,24 +1,26 @@
-# Vyroxis — Autonomous Cyber Threat Detection & Response System
+# VYROXIS — AI-Powered Autonomous Cyber Threat Detection and Response System
 
-Vyroxis is a full-stack enterprise-style cybersecurity web application built for real-time network telemetry monitoring, Scikit-learn anomaly detection, alert triage, incident response simulation, and downloadable executive reporting.
+> **"See the Threat. Predict the Attack. Defend the Future."**
 
-> **Academic & Ethical Safety Notice:** Vyroxis operates safely in **Demo Mode** by default. All simulated events are clearly labeled **`DEMO DATA`**. Defensive actions (including simulated IP blocking) only modify application database state and never execute destructive firewall rules, inject packets, or disrupt real networks. Scapy integration is restricted to read-only environment inspection / authorized passive metadata monitoring.
+VYROXIS is a full-stack enterprise-style cybersecurity web application built for real-time network telemetry monitoring, Scikit-learn anomaly detection, alert triage, incident response simulation, and downloadable executive reporting.
+
+> **Academic & Ethical Safety Notice:** VYROXIS operates safely in **Demo Mode** by default. All simulated events are clearly labeled **`DEMO DATA`**. Defensive actions (including simulated IP blocking) only modify application database state and never execute destructive firewall rules, inject packets, or disrupt real networks. Scapy integration is restricted to read-only environment inspection / authorized passive metadata monitoring.
 
 ---
 
 ## Key Features
 
-- **Authentication & RBAC:** Secure `pbkdf2:sha256` password hashing (Werkzeug), signed expiring bearer tokens (`itsdangerous`) with server-side logout revocation, HttpOnly cookie fallback, protected routes, and Admin/Analyst role checks.
-- **Enterprise SOC Dashboard:** Live KPI cards (Total Network Events, Threats Detected, Critical Alerts, Safe Events), dynamic Security Posture score (`SECURE` / `GUARDED` / `ELEVATED` / `CRITICAL`), Chart.js interactive visualizations (Hourly Activity Timeline, Severity Distribution Doughnut, Protocol Bar chart), and Recent Incidents table.
+- **Authentication & RBAC:** Secure `pbkdf2:sha256` password hashing (Werkzeug), signed expiring bearer tokens (`itsdangerous`) with server-side logout revocation, HttpOnly cookie fallback, protected routes, **Account Information updates** (`PUT /api/auth/account`), **Change Password** (`POST /api/auth/change-password`), and Admin/Analyst role checks.
+- **Enterprise SOC Dashboard:** Live KPI cards (**Devices Monitored**, **Total Network Events**, **Safe Activities**, **Suspicious Activities**, **Detected Threats**, **Critical Alerts**), dynamic Security Posture score (`SECURE` / `GUARDED` / `ELEVATED` / `CRITICAL`), explicit **`START MONITORING`** and **`STOP MONITORING`** buttons, Chart.js interactive visualizations (Hourly Activity Timeline, Severity Distribution Doughnut, Protocol Bar chart), and Recent Incidents table.
 - **AI Threat Detection Engine (`IsolationForest`):**
   - Trained on 2,500 synthetic network traffic records with log-scaled engineered features (`bytes_per_packet`, `packets_per_sec`, `is_unusual_port`, plus raw volume/auth metrics).
-  - Assigns `Low`, `Medium`, `High`, or `Critical` severity, calibrated confidence scores (`%`), anomaly decision score, and human-readable explanations with top feature deviations.
+  - Assigns `Low`, `Medium`, `High`, or `Critical` severity, heuristic confidence scores (`%`), anomaly decision score, human-readable explanations with top feature deviations, and an explicit **Model Limitations** disclosure.
   - **Interactive Live Traffic Analyzer** on `/threat-detection` with one-click attack presets (Normal HTTPS, SSH Brute Force, Data Exfiltration, Traffic Spike / Flood) and admin model retraining.
 - **Live Network Monitoring:** Real-time paginated table with Source/Destination IP, port, protocol, event type, risk level, detection status, multi-filter toolbar, search, attack burst simulator, and Event Inspection modal.
-- **Threat Alerts Console:** Prioritized alert queue with severity chips, status filtering, Acknowledge / Resolve actions, bulk Resolve, threat detail view, and one-click Escalate to Incident.
+- **Threat Alerts Console:** Prioritized alert queue with severity chips, visual red indicator bars on unresolved Critical alerts, threat category tags, status filtering (`Open`, `Investigated`, `Acknowledged`, `Resolved`), **Mark Investigated** / Resolve actions, bulk Resolve, threat detail view, and one-click Escalate to Incident.
 - **Incident Management & Safe Response:** Full lifecycle (`Open` → `Investigating` → `Contained` → `Resolved`), analyst notes, simulated defensive actions (`Simulate IP Block`, `Rate Limit Source`, `Isolate Host (Simulated)`, etc.), blocked IP list with Unblock, and complete audit history.
-- **Reports & Exports:** Live executive report preview with dynamically generated security improvement recommendations plus real **PDF** (ReportLab) and **CSV** downloads.
-- **Persistent Settings:** ML sensitivity threshold slider, Demo Mode interval, auto-escalation toggle, safe Scapy sensor diagnostics, and database reset/re-seed.
+- **Security Reports & Exports:** Live executive report preview (including Devices Monitored, Safe/Suspicious events, Severity distribution, Incident history, and dynamic security improvement recommendations) plus real **PDF** (ReportLab) and **CSV** downloads.
+- **Persistent Settings:** Monitoring Mode switcher (**Demo Mode** vs **Authorized Monitoring Mode**), ML sensitivity threshold slider, Demo Mode interval, alert preferences (minimum alert severity, critical alert banner highlight, auto-escalation toggle), Account Information editor, Change Password form, safe Scapy sensor diagnostics, and **`RESET DEMO`** database reset/re-seed.
 
 ---
 

@@ -75,6 +75,18 @@ def build_report_summary(conn: sqlite3.Connection) -> dict:
     total_events = int(conn.execute("SELECT COUNT(*) AS c FROM network_events").fetchone()["c"])
     threats_total = int(conn.execute("SELECT COUNT(*) AS c FROM threats").fetchone()["c"])
     safe_events = int(conn.execute("SELECT COUNT(*) AS c FROM network_events WHERE is_anomaly = 0").fetchone()["c"])
+    suspicious_events = int(conn.execute("SELECT COUNT(*) AS c FROM network_events WHERE is_anomaly = 1").fetchone()["c"])
+    devices_monitored = int(
+        conn.execute(
+            """
+            SELECT COUNT(*) AS c FROM (
+                SELECT source_ip AS ip FROM network_events WHERE source_ip != ''
+                UNION
+                SELECT dest_ip AS ip FROM network_events WHERE dest_ip != ''
+            )
+            """
+        ).fetchone()["c"]
+    )
     blocked_sim = int(conn.execute("SELECT COUNT(*) AS c FROM network_events WHERE detection_status = 'Blocked (Simulated)'").fetchone()["c"])
     total_bytes = int(conn.execute("SELECT COALESCE(SUM(bytes_transferred), 0) AS s FROM network_events").fetchone()["s"])
     total_packets = int(conn.execute("SELECT COALESCE(SUM(packet_count), 0) AS s FROM network_events").fetchone()["s"])
@@ -120,8 +132,10 @@ def build_report_summary(conn: sqlite3.Connection) -> dict:
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "data_label": "Includes DEMO DATA synthetic events for demonstration",
         "overview": {
+            "devices_monitored": devices_monitored,
             "total_events": total_events,
             "safe_events": safe_events,
+            "suspicious_events": suspicious_events,
             "total_threats": threats_total,
             "blocked_simulated": blocked_sim,
             "total_bytes_transferred": total_bytes,
@@ -229,9 +243,9 @@ def generate_pdf_report(conn: sqlite3.Connection) -> bytes:
     )
 
     story = []
-    story.append(Paragraph("Vyroxis Security Operations Report", title_style))
+    story.append(Paragraph("VYROXIS Security Operations Report", title_style))
     story.append(Paragraph(
-        f"Autonomous Cyber Threat Detection &amp; Response Platform  |  Generated: {summary['generated_at']}  |  <b>Note: {summary['data_label']}</b>",
+        f"AI-Powered Autonomous Cyber Threat Detection and Response System  |  <i>\"See the Threat. Predict the Attack. Defend the Future.\"</i><br/>Generated: {summary['generated_at']}  |  <b>Note: {summary['data_label']}</b>",
         sub_style,
     ))
     story.append(HRFlowable(width="100%", thickness=1.5, color=accent_blue, spaceAfter=10))
@@ -240,17 +254,17 @@ def generate_pdf_report(conn: sqlite3.Connection) -> bytes:
     ov = summary["overview"]
     story.append(Paragraph("1. Executive Network &amp; Threat Summary", h2_style))
     kpi_data = [
-        ["Total Network Events", "Safe Events", "Detected Threats", "Open / Resolved Alerts"],
+        ["Devices Monitored", "Total Network Events", "Safe / Suspicious", "Detected Threats"],
         [
+            f"{ov['devices_monitored']:,}",
             f"{ov['total_events']:,}",
-            f"{ov['safe_events']:,}",
+            f"{ov['safe_events']:,} / {ov['suspicious_events']:,}",
             f"{ov['total_threats']:,}",
-            f"{ov['alerts_open']} / {ov['alerts_resolved']}",
         ],
-        ["Simulated Blocked Hits", "Total Packets", "Total Volume (MB)", "Response Actions Logged"],
+        ["Open / Resolved Alerts", "Simulated Blocked Hits", "Total Volume (MB)", "Response Actions Logged"],
         [
+            f"{ov['alerts_open']} / {ov['alerts_resolved']}",
             f"{ov['blocked_simulated']:,}",
-            f"{ov['total_packets']:,}",
             f"{ov['total_bytes_transferred'] / (1024 * 1024):.2f}",
             f"{ov['response_actions_count']:,}",
         ],

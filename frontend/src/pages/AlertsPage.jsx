@@ -106,8 +106,8 @@ export default function AlertsPage() {
         {[
           ['Critical Unresolved', counts.critical_open, 'text-red-400'],
           ['Open Alerts', counts.open, 'text-orange-400'],
-          ['Acknowledged', counts.acknowledged, 'text-amber-300'],
-          ['Resolved', counts.resolved, 'text-white'],
+          ['Investigated', counts.investigated || 0, 'text-sky-300'],
+          ['Resolved', counts.resolved, 'text-emerald-300'],
         ].map(([lbl, val, cls]) => (
           <div key={lbl} className="soc-panel p-4">
             <p className="text-[11px] uppercase tracking-wider text-zinc-400">{lbl}</p>
@@ -136,6 +136,7 @@ export default function AlertsPage() {
           <select value={status} onChange={(e) => setStatus(e.target.value)} className="soc-select text-xs ml-1">
             <option value="All">All Statuses</option>
             <option value="Open">Open</option>
+            <option value="Investigated">Investigated</option>
             <option value="Acknowledged">Acknowledged</option>
             <option value="Resolved">Resolved</option>
           </select>
@@ -161,7 +162,7 @@ export default function AlertsPage() {
           <button
             type="button"
             onClick={resolveAllFiltered}
-            disabled={counts.open + counts.acknowledged === 0}
+            disabled={counts.open + (counts.investigated || 0) + counts.acknowledged === 0}
             className="soc-btn-ghost py-1.5 text-xs"
           >
             <CheckCheck className="h-3.5 w-3.5 text-white" />
@@ -174,8 +175,8 @@ export default function AlertsPage() {
       <div className="soc-panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-white/[0.09] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-white" />
-            <h2 className="font-display text-sm font-semibold text-white">Alert Notifications</h2>
+            <Bell className="h-4 w-4 text-sky-300" />
+            <h2 className="font-display text-sm font-semibold text-white">Threat Alert Notifications</h2>
             <DemoBadge compact />
           </div>
           <span className="font-mono text-xs text-zinc-400">{pagination.total} alert(s)</span>
@@ -187,16 +188,25 @@ export default function AlertsPage() {
           ) : alerts.length === 0 ? (
             <p className="py-12 text-center text-xs text-zinc-500">No alerts match the current filters.</p>
           ) : (
-            alerts.map((al) => (
+            alerts.map((al) => {
+              const isCriticalOpen = al.severity === 'Critical' && al.status !== 'Resolved';
+              return (
               <div
                 key={al.id}
-                className="flex flex-col gap-3 px-5 py-4 transition hover:bg-white/[0.04] md:flex-row md:items-center md:justify-between"
+                className={`flex flex-col gap-3 px-5 py-4 transition hover:bg-white/[0.04] md:flex-row md:items-center md:justify-between ${
+                  isCriticalOpen ? 'border-l-4 border-l-red-500 bg-red-500/[0.05]' : ''
+                }`}
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <SeverityBadge level={al.severity} />
                     <StatusBadge status={al.status} />
                     <span className="font-mono text-[11px] text-zinc-500">ALT-{al.id}</span>
+                    {al.category && (
+                      <span className="rounded border border-sky-400/25 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300">
+                        {al.category}
+                      </span>
+                    )}
                     {al.source_ip && <span className="font-mono text-[11px] text-zinc-200">{al.source_ip}</span>}
                     <span className="font-mono text-[11px] text-zinc-500">{formatDateTime(al.created_at)}</span>
                   </div>
@@ -212,14 +222,14 @@ export default function AlertsPage() {
                   >
                     <Eye className="h-3.5 w-3.5" /> Details
                   </button>
-                  {al.status === 'Open' && (
+                  {(al.status === 'Open' || al.status === 'Acknowledged') && (
                     <button
                       type="button"
                       disabled={busyId === al.id}
-                      onClick={() => updateAlertStatus(al.id, 'Acknowledged')}
-                      className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/20 transition"
+                      onClick={() => updateAlertStatus(al.id, 'Investigated')}
+                      className="rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/25 transition"
                     >
-                      Acknowledge
+                      Mark Investigated
                     </button>
                   )}
                   {al.status !== 'Resolved' && (
@@ -234,7 +244,8 @@ export default function AlertsPage() {
                   )}
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -297,6 +308,15 @@ export default function AlertsPage() {
               >
                 <ShieldPlus className="h-3.5 w-3.5 text-amber-400" /> Escalate to Incident
               </button>
+              {(selectedAlert.status === 'Open' || selectedAlert.status === 'Acknowledged') && (
+                <button
+                  type="button"
+                  onClick={() => updateAlertStatus(selectedAlert.id, 'Investigated')}
+                  className="rounded-lg border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/25 transition"
+                >
+                  Mark Investigated
+                </button>
+              )}
               {selectedAlert.status !== 'Resolved' && (
                 <button
                   type="button"

@@ -1,11 +1,12 @@
 """Input validation helpers for Vyroxis REST API."""
 
 import ipaddress
+import math
 from typing import Any
 
 VALID_PROTOCOLS = {"TCP", "UDP", "HTTP", "HTTPS", "SSH", "DNS", "ICMP", "TLS", "FTP", "SMTP"}
 VALID_RISK_LEVELS = {"Low", "Medium", "High", "Critical"}
-VALID_ALERT_STATUSES = {"Open", "Acknowledged", "Resolved"}
+VALID_ALERT_STATUSES = {"Open", "Investigated", "Acknowledged", "Resolved"}
 VALID_INCIDENT_STATUSES = {"Open", "Investigating", "Contained", "Resolved"}
 VALID_ACTION_TYPES = {
     "Simulate IP Block",
@@ -42,8 +43,8 @@ def parse_float(value: Any, name: str, min_val: float = 0.0, max_val: float = 1_
         num = float(value)
     except (TypeError, ValueError):
         raise ValueError(f"{name} must be a number")
-    if num < min_val or num > max_val:
-        raise ValueError(f"{name} must be between {min_val} and {max_val}")
+    if not math.isfinite(num) or num < min_val or num > max_val:
+        raise ValueError(f"{name} must be a finite number between {min_val} and {max_val}")
     return num
 
 

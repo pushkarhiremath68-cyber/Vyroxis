@@ -46,6 +46,18 @@ def summary():
     total_events = int(db.execute("SELECT COUNT(*) AS c FROM network_events").fetchone()["c"])
     threats_detected = int(db.execute("SELECT COUNT(*) AS c FROM threats").fetchone()["c"])
     safe_events = int(db.execute("SELECT COUNT(*) AS c FROM network_events WHERE is_anomaly = 0").fetchone()["c"])
+    suspicious_events = int(db.execute("SELECT COUNT(*) AS c FROM network_events WHERE is_anomaly = 1").fetchone()["c"])
+    devices_monitored = int(
+        db.execute(
+            """
+            SELECT COUNT(*) AS c FROM (
+                SELECT source_ip AS ip FROM network_events WHERE source_ip != ''
+                UNION
+                SELECT dest_ip AS ip FROM network_events WHERE dest_ip != ''
+            )
+            """
+        ).fetchone()["c"]
+    )
     critical_alerts = int(
         db.execute("SELECT COUNT(*) AS c FROM alerts WHERE severity = 'Critical' AND status != 'Resolved'").fetchone()["c"]
     )
@@ -88,10 +100,12 @@ def summary():
 
     return jsonify({
         "kpis": {
+            "devices_monitored": devices_monitored,
             "total_events": total_events,
             "threats_detected": threats_detected,
             "critical_alerts": critical_alerts,
             "safe_events": safe_events,
+            "suspicious_events": suspicious_events,
             "open_alerts": open_alerts,
             "open_incidents": open_incidents,
             "blocked_ips_count": len(blocked_ips),

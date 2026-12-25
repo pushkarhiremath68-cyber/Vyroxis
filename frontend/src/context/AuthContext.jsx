@@ -52,8 +52,12 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const updateUser = useCallback((nextUser) => {
+    setUser((prev) => ({ ...(prev || {}), ...nextUser }));
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, isAuthenticated: Boolean(user), login, logout }}>
+    <AuthContext.Provider value={{ user, loading, isAuthenticated: Boolean(user), login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

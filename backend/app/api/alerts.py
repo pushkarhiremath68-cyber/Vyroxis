@@ -51,7 +51,7 @@ def list_alerts():
             LEFT JOIN threats t ON a.threat_id = t.id
             LEFT JOIN users u ON a.resolved_by = u.id
             {where_sql}
-            ORDER BY CASE a.status WHEN 'Open' THEN 0 WHEN 'Acknowledged' THEN 1 ELSE 2 END,
+            ORDER BY CASE a.status WHEN 'Open' THEN 0 WHEN 'Investigated' THEN 1 WHEN 'Acknowledged' THEN 2 ELSE 3 END,
                      CASE a.severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,
                      a.id DESC
             LIMIT ? OFFSET ?
@@ -69,6 +69,7 @@ def list_alerts():
 
     counts = {
         "open": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE status = 'Open'").fetchone()["c"]),
+        "investigated": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE status = 'Investigated'").fetchone()["c"]),
         "acknowledged": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE status = 'Acknowledged'").fetchone()["c"]),
         "resolved": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE status = 'Resolved'").fetchone()["c"]),
         "critical_open": int(db.execute("SELECT COUNT(*) AS c FROM alerts WHERE severity = 'Critical' AND status != 'Resolved'").fetchone()["c"]),

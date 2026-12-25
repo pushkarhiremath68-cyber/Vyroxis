@@ -66,3 +66,72 @@ def logout():
 @auth_required
 def me():
     return jsonify({"user": g.current_user}), 200
+
+
+@auth_bp.route("/account", methods=["PUT"])
+@auth_required
+def update_account():
+    import re
+
+    data = request.get_json(silent=True) or {}
+    full_name = str(data.get("full_name", "")).strip()
+    email = str(data.get("email", "")).strip().lower()
+
+    if len(full_name) < 2 or len(full_name) > 80:
+        return jsonify({"error": "Full name must be between 2 and 80 characters."}), 400
+    if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        return jsonify({"error": "Please provide a valid email address."}), 400
+
+    db = get_db()
+    uid = g.current_user["id"]
+    conflict = db.execute(
+        "SELECT id FROM users WHERE LOWER(email) = ? AND id != ?",
+        (email, uid),
+    ).fetchone()
+    if conflict:
+        return jsonify({"error": "That email address is already in use."}), 409
+
+    db.execute(
+        "UPDATE users SET full_name = ?, email = ? WHERE id = ?",
+        (full_name, email, uid),
+    )
+    db.commit()
+
+    updated = row_to_dict(
+        db.execute(
+            "SELECT id, username, email, full_name, role, last_login FROM users WHERE id = ?",
+            (uid,),
+        ).fetchone()
+    )
+    return jsonify({"message": "Account information updated.", "user": updated}), 200
+
+
+@auth_bp.route("/change-password", methods=["POST"])
+@auth_required
+def change_password():
+    from app.utils.auth import hash_password
+
+    data = request.get_json(silent=True) or {}
+    current_password = str(data.get("current_password") or "")
+    new_password = str(data.get("new_password") or "")
+    confirm_password = str(data.get("confirm_password") or "")
+
+    if not current_password or not new_password:
+        return jsonify({"error": "Current password and new password are required."}), 400
+    if len(new_password) < 8:
+        return jsonify({"error": "New password must be at least 8 characters long."}), 400
+    if confirm_password and new_password != confirm_password:
+        return jsonify({"error": "New password and confirmation do not match."}), 400
+
+    db = get_db()
+    uid = g.current_user["id"]
+    user = row_to_dict(db.execute("SELECT id, password_hash FROM users WHERE id = ?", (uid,)).fetchone())
+    if not user or not verify_password(user["password_hash"], current_password):
+        return jsonify({"error": "Current password is incorrect."}), 401
+
+    db.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        (hash_password(new_password), uid),
+    )
+    db.commit()
+    return jsonify({"message": "Password changed successfully."}), 200

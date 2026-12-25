@@ -60,6 +60,8 @@ export function statusBadgeClass(status) {
     case 'Blocked (Simulated)':
     case 'Simulated':
       return 'bg-white/[0.08] text-white border-white/25';
+    case 'Investigated':
+      return 'bg-sky-500/15 text-sky-300 border-sky-400/35';
     case 'Investigating':
     case 'Acknowledged':
     case 'Approved':

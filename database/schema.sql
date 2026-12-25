@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS alerts (
     title TEXT NOT NULL,
     message TEXT NOT NULL,
     severity TEXT NOT NULL CHECK (severity IN ('Low', 'Medium', 'High', 'Critical')),
-    status TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('Open', 'Acknowledged', 'Resolved')),
+    status TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('Open', 'Investigated', 'Acknowledged', 'Resolved')),
     is_demo INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     resolved_at TEXT,

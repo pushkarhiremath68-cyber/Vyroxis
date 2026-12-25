@@ -17,10 +17,13 @@ database/*.db
 database/*.db-wal
 database/*.db-shm
 
-# Environment / secrets
+# Environment / secrets / local Cloud Run artifacts
 .env
 .env.*
 !.env.example
+firebase-applet-config.json
+frontend/src/firebase-applet-config.json
+vendor/
 
 # OS / IDE
 .DS_Store

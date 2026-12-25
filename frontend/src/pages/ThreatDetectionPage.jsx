@@ -166,6 +166,12 @@ export default function ThreatDetectionPage() {
         ))}
       </div>
 
+      {/* Honest Model Limitations Banner */}
+      <div className="rounded-xl border border-sky-400/25 bg-[#061020]/70 px-4 py-3 text-xs leading-relaxed text-zinc-300">
+        <strong className="font-semibold text-sky-300">Model Limitations:</strong>{' '}
+        Isolation Forest performs unsupervised anomaly detection on packet metadata only (counts, bytes, duration, ports, failed logins) trained on synthetic baseline data. It cannot inspect encrypted payloads, may flag legitimate high-volume backups as suspicious, and confidence scores are heuristic distance scalings rather than calibrated attack probabilities.
+      </div>
+
       {/* Interactive Live Analyzer + Output */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="soc-panel p-5 xl:col-span-6">

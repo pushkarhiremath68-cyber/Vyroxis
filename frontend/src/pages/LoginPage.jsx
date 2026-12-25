@@ -52,17 +52,20 @@ export default function LoginPage() {
               </div>
               <div>
                 <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
-                  Vyroxis
+                  VYROXIS
                 </h1>
-                <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-zinc-400">
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-sky-300">
                   Autonomous SOC
                 </p>
               </div>
             </div>
 
             <h2 className="mt-6 sm:mt-8 font-display text-lg sm:text-xl font-semibold leading-snug text-white">
-              Cyber Threat Detection &amp; Response
+              AI-Powered Autonomous Cyber Threat Detection and Response System
             </h2>
+            <p className="mt-2 font-medium text-xs text-emerald-300">
+              &ldquo;See the Threat. Predict the Attack. Defend the Future.&rdquo;
+            </p>
             <p className="mt-2.5 text-xs leading-relaxed text-zinc-400">
               Monitor network activity metadata, isolate behavioral anomalies with Scikit-learn
               Isolation Forest, triage alerts, and approve safe simulated containment policies.

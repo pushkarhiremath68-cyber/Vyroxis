@@ -23,21 +23,21 @@ import { DemoBadge } from './Badges';
 const NAV_ITEMS = [
   { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
   { label: 'Live Monitoring', to: '/monitoring', icon: Activity },
-  { label: 'Threat Detection', to: '/threat-detection', icon: BrainCircuit },
-  { label: 'Alerts', to: '/alerts', icon: Bell },
+  { label: 'AI Threat Detection', to: '/threat-detection', icon: BrainCircuit },
+  { label: 'Threat Alerts', to: '/alerts', icon: Bell },
   { label: 'Incident Management', to: '/incidents', icon: ShieldAlert },
-  { label: 'Reports', to: '/reports', icon: FileText },
+  { label: 'Security Reports', to: '/reports', icon: FileText },
   { label: 'Settings', to: '/settings', icon: Settings },
 ];
 
 const PAGE_TITLES = {
-  '/dashboard': { title: 'Dashboard', fullTitle: 'Security Operations Dashboard', subtitle: 'Autonomous telemetry overview & real-time threat posture' },
+  '/dashboard': { title: 'Dashboard', fullTitle: 'VYROXIS Security Operations Dashboard', subtitle: 'See the Threat. Predict the Attack. Defend the Future.' },
   '/monitoring': { title: 'Live Monitoring', fullTitle: 'Live Network Monitoring', subtitle: 'Real-time packet metadata inspection & anomaly filtering' },
-  '/threat-detection': { title: 'Threat Detection', fullTitle: 'AI Threat Detection Engine', subtitle: 'Isolation Forest inference, explainability & live analyzer' },
-  '/alerts': { title: 'Alerts', fullTitle: 'Threat Alert Console', subtitle: 'Prioritized critical notifications & triage queue' },
+  '/threat-detection': { title: 'AI Threat Detection', fullTitle: 'AI Threat Detection Engine', subtitle: 'Isolation Forest inference, explainability & live analyzer' },
+  '/alerts': { title: 'Threat Alerts', fullTitle: 'Threat Alerts Console', subtitle: 'Prioritized critical notifications & triage queue' },
   '/incidents': { title: 'Incidents', fullTitle: 'Incident Management & Response', subtitle: 'Investigate incidents & approve safe simulated defensive actions' },
-  '/reports': { title: 'Reports', fullTitle: 'Executive Security Reports', subtitle: 'Severity analytics, recommendations & PDF / CSV exports' },
-  '/settings': { title: 'Settings', fullTitle: 'Platform Settings', subtitle: 'ML sensitivity tuning, simulator controls & safe Scapy diagnostics' },
+  '/reports': { title: 'Security Reports', fullTitle: 'Security Reports & Exports', subtitle: 'Severity analytics, recommendations & PDF / CSV downloads' },
+  '/settings': { title: 'Settings', fullTitle: 'Account & Platform Settings', subtitle: 'Account info, password, monitoring modes & alert preferences' },
 };
 
 export default function Layout() {
@@ -59,15 +59,15 @@ export default function Layout() {
       {/* Brand */}
       <div className="flex h-16 items-center justify-between px-5 border-b border-white/[0.08]">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.06] border border-white/25 transition hover:border-white/50">
-            <ShieldCheck className="h-5 w-5 text-white" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 border border-sky-400/35 transition hover:border-sky-300/60">
+            <ShieldCheck className="h-5 w-5 text-sky-300" />
           </div>
           <div>
             <p className="font-display text-base font-bold tracking-tight text-white leading-none">
-              Vyroxis
+              VYROXIS
             </p>
-            <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.22em] text-zinc-400">
-              SOC Console
+            <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.22em] text-emerald-300">
+              Autonomous SOC
             </p>
           </div>
         </div>
@@ -88,15 +88,15 @@ export default function Layout() {
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-200">
               <Radio
                 className={`h-3.5 w-3.5 ${
-                  monitorStatus.running ? 'text-white animate-pulse-subtle' : 'text-zinc-500'
+                  monitorStatus.running ? 'text-emerald-400 animate-pulse-subtle' : 'text-zinc-500'
                 }`}
               />
-              {monitorStatus.running ? 'Stream Active' : 'Standby'}
+              {monitorStatus.running ? 'Monitoring Active' : 'Standby'}
             </span>
             <DemoBadge compact />
           </div>
           {monitorStatus.running && (
-            <p className="mt-1 font-mono text-[10px] text-zinc-300">
+            <p className="mt-1 font-mono text-[10px] text-emerald-300">
               +{monitorStatus.events_generated_session} events this session
             </p>
           )}
@@ -113,7 +113,7 @@ export default function Layout() {
             className={({ isActive }) =>
               `group flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-all duration-150 active:scale-[0.98] ${
                 isActive
-                  ? 'bg-white/[0.11] text-white border-l-2 border-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  ? 'bg-sky-500/15 text-white border-l-2 border-sky-400 shadow-[inset_0_1px_0_rgba(56,189,248,0.18)]'
                   : 'text-zinc-400 border-l-2 border-transparent hover:bg-white/[0.06] hover:text-white'
               }`
             }
@@ -122,7 +122,7 @@ export default function Layout() {
               <>
                 <Icon
                   className={`h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 ${
-                    isActive ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-200'
+                    isActive ? 'text-sky-300' : 'text-zinc-500 group-hover:text-zinc-200'
                   }`}
                 />
                 <span className="truncate">{label}</span>
@@ -152,7 +152,7 @@ export default function Layout() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-white">{user?.full_name || user?.username}</p>
-            <p className="truncate font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+            <p className="truncate font-mono text-[10px] uppercase tracking-wider text-sky-300">
               {user?.role || 'analyst'}
             </p>
           </div>
@@ -184,7 +184,7 @@ export default function Layout() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Header — stays single-row on both mobile and laptop */}
-        <header className="sticky top-0 z-30 flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-4 border-b border-white/[0.09] bg-black/60 px-3 sm:px-6 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-4 border-b border-white/[0.09] bg-[#060b16]/70 px-3 sm:px-6 backdrop-blur-xl">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -219,7 +219,7 @@ export default function Layout() {
               >
                 <Square className="h-3 w-3 fill-current shrink-0" />
                 <span className="sm:hidden">Stop</span>
-                <span className="hidden sm:inline">Stop Demo Monitoring</span>
+                <span className="hidden sm:inline">STOP MONITORING</span>
               </button>
             ) : (
               <button
@@ -230,8 +230,8 @@ export default function Layout() {
                 className="group soc-btn-primary min-h-[36px] px-3 sm:px-4 py-1.5 text-xs"
               >
                 <Play className="h-3 w-3 fill-current shrink-0 transition-transform duration-150 group-hover:scale-110" />
-                <span className="sm:hidden">Start Demo</span>
-                <span className="hidden sm:inline">Start Demo Monitoring</span>
+                <span className="sm:hidden">Start</span>
+                <span className="hidden sm:inline">START MONITORING</span>
               </button>
             )}
           </div>
@@ -241,10 +241,10 @@ export default function Layout() {
           <Outlet />
         </main>
 
-        <footer className="border-t border-white/[0.08] bg-black/45 px-4 sm:px-6 py-3 text-[11px] text-zinc-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 backdrop-blur-sm">
-          <span>Vyroxis Autonomous Cyber Threat Detection &amp; Response</span>
+        <footer className="border-t border-white/[0.08] bg-[#060b16]/55 px-4 sm:px-6 py-3 text-[11px] text-zinc-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 backdrop-blur-sm">
+          <span>VYROXIS — See the Threat. Predict the Attack. Defend the Future.</span>
           <span className="font-mono text-[10px] sm:text-[11px] text-zinc-400">
-            Simulated events labeled <strong className="text-white">DEMO DATA</strong> · Safe demo mode
+            Simulated events labeled <strong className="text-emerald-300">DEMO DATA</strong> · Safe demo mode
           </span>
         </footer>
       </div>

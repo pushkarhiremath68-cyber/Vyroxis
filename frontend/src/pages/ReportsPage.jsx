@@ -55,8 +55,8 @@ export default function ReportsPage() {
     datasets: [
       {
         data: [sev.Critical, sev.High, sev.Medium, sev.Low],
-        backgroundColor: ['#ef4444', '#fb923c', '#f59e0b', '#e4e4e7'],
-        borderColor: '#0c0c0f',
+        backgroundColor: ['#ef4444', '#fb923c', '#f59e0b', '#38bdf8'],
+        borderColor: '#070d1a',
         borderWidth: 3,
       },
     ],
@@ -68,7 +68,8 @@ export default function ReportsPage() {
       {
         label: 'Detected Threats',
         data: (report?.category_breakdown || []).map((c) => c.count),
-        backgroundColor: 'rgba(244, 244, 245, 0.85)', hoverBackgroundColor: '#ffffff',
+        backgroundColor: 'rgba(56, 189, 248, 0.80)',
+        hoverBackgroundColor: '#38bdf8',
         borderRadius: 6,
       },
     ],
@@ -116,11 +117,13 @@ export default function ReportsPage() {
       </div>
 
       {/* Overview Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
         {[
-          ['Total Detected Threats', formatNumber(ov.total_threats), 'text-orange-400'],
-          ['Network Events Logged', formatNumber(ov.total_events), 'text-white'],
-          ['Total Volume Analyzed', formatBytes(ov.total_bytes_transferred), 'text-white'],
+          ['Devices Monitored', formatNumber(ov.devices_monitored), 'text-sky-300'],
+          ['Monitored Events', formatNumber(ov.total_events), 'text-white'],
+          ['Safe Events', formatNumber(ov.safe_events), 'text-emerald-300'],
+          ['Suspicious Events', formatNumber(ov.suspicious_events), 'text-amber-300'],
+          ['Detected Threats', formatNumber(ov.total_threats), 'text-orange-400'],
           ['Alerts Open / Resolved', `${ov.alerts_open || 0} / ${ov.alerts_resolved || 0}`, 'text-white'],
         ].map(([k, v, cls]) => (
           <div key={k} className="soc-panel p-4">

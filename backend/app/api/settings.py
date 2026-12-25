@@ -1,6 +1,7 @@
 """System settings and demo data reset REST API endpoints."""
 
 from datetime import datetime, timezone
+import math
 from pathlib import Path
 import sys
 from flask import Blueprint, current_app, jsonify, request
@@ -17,7 +18,13 @@ ALLOWED_KEYS = {
     "demo_mode_enabled",
     "organization_name",
     "scapy_interface",
+    "alert_min_severity",
+    "critical_alert_banner",
+    "monitoring_mode",
 }
+
+VALID_MIN_SEVERITIES = {"Low", "Medium", "High", "Critical"}
+VALID_MODES = {"demo", "authorized"}
 
 
 @settings_bp.route("", methods=["GET"])
@@ -47,21 +54,32 @@ def update_settings():
         if key == "detection_sensitivity":
             try:
                 num = float(val)
-                if num < -0.15 or num > 0.15:
-                    return jsonify({"error": "detection_sensitivity must be between -0.15 and 0.15"}), 400
+                if not math.isfinite(num) or num < -0.15 or num > 0.15:
+                    return jsonify({"error": "detection_sensitivity must be a finite number between -0.15 and 0.15"}), 400
                 updates[key] = str(round(num, 3))
             except (TypeError, ValueError):
                 return jsonify({"error": "detection_sensitivity must be numeric"}), 400
         elif key == "demo_interval_seconds":
             try:
                 num = float(val)
-                if num < 1.0 or num > 30.0:
-                    return jsonify({"error": "demo_interval_seconds must be between 1.0 and 30.0"}), 400
+                if not math.isfinite(num) or num < 1.0 or num > 30.0:
+                    return jsonify({"error": "demo_interval_seconds must be a finite number between 1.0 and 30.0"}), 400
                 updates[key] = str(round(num, 1))
             except (TypeError, ValueError):
                 return jsonify({"error": "demo_interval_seconds must be numeric"}), 400
-        elif key in ("auto_incident_high", "demo_mode_enabled"):
+        elif key in ("auto_incident_high", "demo_mode_enabled", "critical_alert_banner"):
             updates[key] = "true" if str(val).lower() in ("true", "1", "yes") else "false"
+        elif key == "alert_min_severity":
+            sev = str(val).strip().title()
+            if sev not in VALID_MIN_SEVERITIES:
+                return jsonify({"error": f"alert_min_severity must be one of: {', '.join(sorted(VALID_MIN_SEVERITIES))}"}), 400
+            updates[key] = sev
+        elif key == "monitoring_mode":
+            mode = str(val).strip().lower()
+            if mode not in VALID_MODES:
+                return jsonify({"error": "monitoring_mode must be 'demo' or 'authorized'"}), 400
+            updates[key] = mode
+            updates["demo_mode_enabled"] = "true" if mode == "demo" else "false"
         else:
             updates[key] = str(val).strip()[:100]
 

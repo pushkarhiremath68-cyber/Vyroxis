@@ -18,7 +18,7 @@ import { formatDateTime, formatNumber } from '../utils/format';
 import { DemoBadge, SeverityBadge, StatusBadge } from '../components/Badges';
 
 export default function DashboardPage() {
-  const { dataVersion, generateBurst, toggling } = useMonitor();
+  const { dataVersion, monitorStatus, startDemo, stopDemo, generateBurst, toggling } = useMonitor();
   const [summary, setSummary] = useState(null);
   const [charts, setCharts] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +45,7 @@ export default function DashboardPage() {
   if (loading && !summary) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/20 border-t-sky-400" />
       </div>
     );
   }
@@ -55,12 +55,12 @@ export default function DashboardPage() {
 
   const statusTone =
     secStatus.level === 'CRITICAL'
-      ? { ring: 'border-red-400/35 bg-black/60', text: 'text-red-300' }
+      ? { ring: 'border-red-400/40 bg-[#070d1a]/75', text: 'text-red-300' }
       : secStatus.level === 'ELEVATED'
-      ? { ring: 'border-orange-400/35 bg-black/60', text: 'text-orange-300' }
+      ? { ring: 'border-orange-400/40 bg-[#070d1a]/75', text: 'text-orange-300' }
       : secStatus.level === 'GUARDED'
-      ? { ring: 'border-amber-400/35 bg-black/60', text: 'text-amber-300' }
-      : { ring: 'border-emerald-400/35 bg-black/60', text: 'text-emerald-300' };
+      ? { ring: 'border-amber-400/40 bg-[#070d1a]/75', text: 'text-amber-300' }
+      : { ring: 'border-emerald-400/40 bg-[#070d1a]/75', text: 'text-emerald-300' };
 
   const timelineData = {
     labels: (charts?.timeline || []).map((t) => t.label),
@@ -68,13 +68,13 @@ export default function DashboardPage() {
       {
         label: 'Safe Events',
         data: (charts?.timeline || []).map((t) => t.safe),
-        borderColor: 'rgba(255, 255, 255, 0.92)',
-        backgroundColor: 'rgba(255, 255, 255, 0.10)',
+        borderColor: '#34d399',
+        backgroundColor: 'rgba(52, 211, 153, 0.14)',
         fill: true,
         tension: 0.35,
         pointRadius: 2.5,
         pointHoverRadius: 5,
-        pointBackgroundColor: '#ffffff',
+        pointBackgroundColor: '#34d399',
       },
       {
         label: 'Detected Threats',
@@ -96,8 +96,8 @@ export default function DashboardPage() {
     datasets: [
       {
         data: [sevCounts.Critical, sevCounts.High, sevCounts.Medium, sevCounts.Low],
-        backgroundColor: ['#ef4444', '#fb923c', '#f59e0b', '#e4e4e7'],
-        borderColor: '#0c0c0f',
+        backgroundColor: ['#ef4444', '#fb923c', '#f59e0b', '#38bdf8'],
+        borderColor: '#070d1a',
         borderWidth: 3,
         hoverOffset: 6,
       },
@@ -110,8 +110,8 @@ export default function DashboardPage() {
       {
         label: 'Events',
         data: (charts?.protocols || []).map((p) => p.count),
-        backgroundColor: 'rgba(244, 244, 245, 0.85)',
-        hoverBackgroundColor: '#ffffff',
+        backgroundColor: 'rgba(56, 189, 248, 0.80)',
+        hoverBackgroundColor: '#38bdf8',
         borderRadius: 6,
       },
     ],
@@ -119,16 +119,40 @@ export default function DashboardPage() {
 
   const kpiCards = [
     {
+      label: 'Devices',
+      fullLabel: 'Devices Monitored',
+      value: formatNumber(kpis.devices_monitored),
+      sub: 'Distinct active source & dest IPs',
+      icon: Sparkles,
+      tone: 'text-sky-300',
+    },
+    {
       label: 'Total Events',
       fullLabel: 'Total Network Events',
       value: formatNumber(kpis.total_events),
       sub: `${formatNumber(kpis.threats_last_hour)} threats in last 1h`,
       icon: Activity,
-      tone: 'text-white',
+      tone: 'text-sky-300',
+    },
+    {
+      label: 'Safe',
+      fullLabel: 'Safe Activities',
+      value: formatNumber(kpis.safe_events),
+      sub: `${formatNumber(kpis.blocked_ips_count)} simulated block(s)`,
+      icon: ShieldCheck,
+      tone: 'text-emerald-300',
+    },
+    {
+      label: 'Suspicious',
+      fullLabel: 'Suspicious Activities',
+      value: formatNumber(kpis.suspicious_events),
+      sub: 'ML-flagged anomalous traffic',
+      icon: Zap,
+      tone: 'text-amber-300',
     },
     {
       label: 'Threats',
-      fullLabel: 'Threats Detected',
+      fullLabel: 'Detected Threats',
       value: formatNumber(kpis.threats_detected),
       sub: `${formatNumber(kpis.open_incidents)} active incident(s)`,
       icon: ShieldAlert,
@@ -142,27 +166,26 @@ export default function DashboardPage() {
       icon: AlertOctagon,
       tone: 'text-red-300',
     },
-    {
-      label: 'Safe Events',
-      fullLabel: 'Safe Network Events',
-      value: formatNumber(kpis.safe_events),
-      sub: `${formatNumber(kpis.blocked_ips_count)} simulated block(s)`,
-      icon: ShieldCheck,
-      tone: 'text-emerald-300',
-    },
   ];
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Security Posture Banner */}
-      <div className={`soc-panel flex flex-col justify-between gap-4 border p-4 sm:p-5 md:flex-row md:items-center ${statusTone.ring}`}>
+      {/* Security Posture & Main Monitoring Control Bar */}
+      <div className={`soc-panel flex flex-col justify-between gap-4 border p-4 sm:p-5 lg:flex-row lg:items-center ${statusTone.ring}`}>
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`font-mono text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] ${statusTone.text}`}>
-              Status: {secStatus.level}
+              Security Status: {secStatus.level}
             </span>
             <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 font-mono text-[11px] text-zinc-200 border border-white/[0.14]">
               Score {secStatus.score}/100
+            </span>
+            <span className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] border ${
+              monitorStatus.running
+                ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                : 'border-white/15 bg-white/[0.05] text-zinc-400'
+            }`}>
+              {monitorStatus.running ? 'LIVE STREAM ACTIVE' : 'MONITORING STOPPED'}
             </span>
             <DemoBadge compact />
           </div>
@@ -172,18 +195,36 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
+            id="dashboard-start-monitoring-btn"
+            onClick={startDemo}
+            disabled={toggling || monitorStatus.running}
+            className="soc-btn-primary text-xs py-2"
+          >
+            START MONITORING
+          </button>
+          <button
+            type="button"
+            id="dashboard-stop-monitoring-btn"
+            onClick={stopDemo}
+            disabled={toggling || !monitorStatus.running}
+            className="soc-btn-danger text-xs py-2"
+          >
+            STOP MONITORING
+          </button>
+          <button
+            type="button"
             id="dashboard-generate-burst-btn"
             onClick={() => generateBurst(5)}
             disabled={toggling}
-            className="soc-btn-primary text-xs py-2 flex-1 sm:flex-none"
+            className="soc-btn-ghost text-xs py-2"
           >
-            <Zap className="h-3.5 w-3.5" />
-            Inject 5 Events
+            <Zap className="h-3.5 w-3.5 text-sky-300" />
+            Inject 5
           </button>
           <button
             type="button"
             onClick={() => loadData(false)}
-            className="soc-btn-ghost text-xs py-2 flex-1 sm:flex-none"
+            className="soc-btn-ghost text-xs py-2"
             title="Refresh metrics"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -192,13 +233,13 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* KPI Grid — 2 columns on mobile so key metrics sit neatly above the fold */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      {/* KPI Grid — 6 cards covering all required metrics */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-6">
         {kpiCards.map(({ label, fullLabel, value, sub, icon: Icon, tone }) => (
-          <div key={fullLabel} className="soc-panel-hover p-3.5 sm:p-5">
+          <div key={fullLabel} className="soc-panel-hover p-3.5 sm:p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-zinc-400 truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-zinc-400 truncate">
                   <span className="sm:hidden">{label}</span>
                   <span className="hidden sm:inline">{fullLabel}</span>
                 </p>
@@ -206,11 +247,11 @@ export default function DashboardPage() {
                   {value}
                 </p>
               </div>
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.14] bg-white/[0.05]">
-                <Icon className={`h-4 w-4 sm:h-5 sm:w-5 ${tone}`} />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.14] bg-white/[0.05]">
+                <Icon className={`h-4 w-4 ${tone}`} />
               </div>
             </div>
-            <p className="mt-2 sm:mt-3 text-[11px] sm:text-xs text-zinc-400 truncate">{sub}</p>
+            <p className="mt-2 text-[10px] sm:text-[11px] text-zinc-400 truncate">{sub}</p>
           </div>
         ))}
       </div>

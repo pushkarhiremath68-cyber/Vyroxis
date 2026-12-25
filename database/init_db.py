@@ -29,6 +29,9 @@ DEFAULT_SETTINGS = [
     ("demo_mode_enabled", "true", "Use synthetic DEMO DATA when passive Scapy monitoring is unavailable"),
     ("organization_name", "Vyroxis SOC Lab", "Displayed organization name in dashboard and PDF reports"),
     ("scapy_interface", "auto", "Preferred interface for read-only authorized Scapy capture"),
+    ("alert_min_severity", "Low", "Minimum alert severity for notification highlights (Low, Medium, High, Critical)"),
+    ("critical_alert_banner", "true", "Show prominent visual indicator for unresolved Critical alerts"),
+    ("monitoring_mode", "demo", "Active telemetry mode: 'demo' or 'authorized'"),
 ]
 
 
