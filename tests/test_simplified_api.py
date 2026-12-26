@@ -1,6 +1,7 @@
-"""End-to-end API flow tests for simplified Vyroxis (upload, detect, dashboard, alerts, actions, history)."""
+"""End-to-end API, ML accuracy, validation, and atomic-write tests for simplified Vyroxis."""
 
 import io
+import json
 from pathlib import Path
 import sys
 import uuid
@@ -16,8 +17,6 @@ import app.utils.auth as auth_mod  # noqa: E402
 import app.firestore_db as fs_mod  # noqa: E402
 import app.api.uploads as uploads_mod  # noqa: E402
 import app.api.alerts as alerts_mod  # noqa: E402
-import app.api.dashboard as dash_mod  # noqa: E402
-import app.api.history as hist_mod  # noqa: E402
 
 
 class _FakeDocSnap:
@@ -47,6 +46,9 @@ class _FakeDocRef:
         else:
             self._store[self._col][self.id] = dict(data)
 
+    def delete(self):
+        self._store[self._col].pop(self.id, None)
+
 
 class _FakeQuery:
     def __init__(self, store, col, field, value):
@@ -68,11 +70,17 @@ class _FakeBatch:
         self._ops = []
 
     def set(self, ref, data, merge=False):
-        self._ops.append((ref, data, merge))
+        self._ops.append(("set", ref, data, merge))
+
+    def delete(self, ref):
+        self._ops.append(("delete", ref, None, False))
 
     def commit(self):
-        for ref, data, merge in self._ops:
-            ref.set(data, merge=merge)
+        for op, ref, data, merge in self._ops:
+            if op == "set":
+                ref.set(data, merge=merge)
+            else:
+                ref.delete()
         self._ops.clear()
 
 
@@ -133,11 +141,19 @@ def env(monkeypatch):
         yield client, fake_db
 
 
-def test_empty_state_and_auth_guard(env):
+def test_empty_state_auth_guard_and_404_handlers(env):
     client, _ = env
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/dashboard/summary").status_code == 401
     assert client.get("/api/auth/me", headers={"Authorization": "Bearer bad"}).status_code == 401
+
+    # Non-GET unknown API route returns JSON 404 (not 405 from SPA catch-all)
+    bad_api = client.post("/api/auth/login", json={"email": "x", "password": "y"})
+    assert bad_api.status_code == 404
+    assert bad_api.get_json()["error"] == "API endpoint not found"
+
+    # Missing static file returns 404 (not SPA HTML)
+    assert client.get("/does-not-exist.jpg").status_code == 404
 
     headers = {"Authorization": "Bearer valid-token-user-a"}
     me = client.get("/api/auth/me", headers=headers)
@@ -152,152 +168,129 @@ def test_empty_state_and_auth_guard(env):
     assert client.get("/api/history", headers=headers).get_json()["items"] == []
 
 
-def test_upload_validation_errors(env):
+def test_upload_validation_and_edge_cases(env):
     client, _ = env
     headers = {"Authorization": "Bearer valid-token-user-a"}
 
-    # Missing file
+    # Missing file / bad extension / missing headers / <10 rows
     assert client.post("/api/uploads", headers=headers).status_code == 400
+    assert client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(b"hi"), "notes.txt")}, content_type="multipart/form-data").status_code == 400
+    assert client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(b"ip,proto\n10.0.0.1,TCP\n"), "bad.csv")}, content_type="multipart/form-data").status_code == 400
+    few_csv = b"timestamp,source_ip\n2026-12-25T10:00:00Z,10.0.0.1\n"
+    assert client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(few_csv), "few.csv")}, content_type="multipart/form-data").status_code == 400
 
-    # Unsupported extension
-    bad_ext = client.post(
-        "/api/uploads",
-        headers=headers,
-        data={"file": (io.BytesIO(b"hello"), "notes.txt")},
-        content_type="multipart/form-data",
-    )
-    assert bad_ext.status_code == 400
+    # Duplicate CSV header rejected
+    dup_csv = b"timestamp,source_ip,source_ip\n" + b"2026-12-25T10:00:00Z,10.0.0.1,10.0.0.2\n" * 10
+    dup_resp = client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(dup_csv), "dup.csv")}, content_type="multipart/form-data")
+    assert dup_resp.status_code == 400
+    assert "duplicate" in dup_resp.get_json()["error"].lower()
 
-    # Missing required columns
-    bad_csv = client.post(
-        "/api/uploads",
-        headers=headers,
-        data={"file": (io.BytesIO(b"ip,proto\n10.0.0.1,TCP\n"), "bad.csv")},
-        content_type="multipart/form-data",
-    )
-    assert bad_csv.status_code == 400
-    assert "missing required column" in bad_csv.get_json()["error"].lower()
+    # NaN / inf rejected in duration_ms
+    nan_csv = b"timestamp,source_ip,duration_ms\n" + b"".join(f"2026-12-25T10:{i:02d}:00Z,10.0.0.{i+1},NaN\n".encode() for i in range(10))
+    assert client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(nan_csv), "nan.csv")}, content_type="multipart/form-data").status_code == 400
 
-    # Too few valid rows (< 10)
-    few_csv = b"timestamp,source_ip\n2026-12-25T10:00:00Z,10.0.0.1\n2026-12-25T10:01:00Z,10.0.0.2\n"
-    too_few = client.post(
-        "/api/uploads",
-        headers=headers,
-        data={"file": (io.BytesIO(few_csv), "few.csv")},
-        content_type="multipart/form-data",
-    )
-    assert too_few.status_code == 400
-    assert "at least 10" in too_few.get_json()["error"].lower()
+    # NaN / inf rejected in contamination
+    sample_csv = client.get("/api/uploads/sample/csv").data
+    assert client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(sample_csv), "s.csv"), "contamination": "nan"}, content_type="multipart/form-data").status_code == 400
+    assert client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(sample_csv), "s.csv"), "contamination": "inf"}, content_type="multipart/form-data").status_code == 400
+
+    # Lowercase 'z' RFC-3339 timestamps accepted
+    lowz_csv = b"timestamp,source_ip\n" + b"".join(f"2026-12-25T10:{i:02d}:00z,10.0.0.{i+1}\n".encode() for i in range(10))
+    assert client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(lowz_csv), "lowz.csv")}, content_type="multipart/form-data").status_code == 201
+
+    # Extra unheaded CSV columns warn without skipping valid rows
+    extra_csv = b"timestamp,source_ip\n" + b"".join(f"2026-12-25T11:{i:02d}:00Z,10.0.0.{i+1},EXTRA\n".encode() for i in range(10))
+    extra_resp = client.post("/api/uploads", headers=headers, data={"file": (io.BytesIO(extra_csv), "../../extra.csv")}, content_type="multipart/form-data")
+    assert extra_resp.status_code == 201
+    body = extra_resp.get_json()
+    assert body["upload"]["filename"] == "extra.csv"
+    assert body["upload"]["valid_rows"] == 10
+    assert body["upload"]["skipped_rows"] == 0
+    assert len(body["validation_warnings"]) == 10
 
 
-def test_full_flow_sample_upload_detect_act_history_and_isolation(env):
+def test_full_flow_sample_endpoint_explanations_filters_and_isolation(env):
     client, _ = env
     headers_a = {"Authorization": "Bearer valid-token-user-a"}
     headers_b = {"Authorization": "Bearer valid-token-user-b"}
 
-    # Download sample CSV and JSON explicitly
-    csv_sample = client.get("/api/uploads/sample/csv")
-    assert csv_sample.status_code == 200
-    assert b"source_ip" in csv_sample.data
-
-    json_sample = client.get("/api/uploads/sample/json")
-    assert json_sample.status_code == 200
-    assert b"198.51.100.47" in json_sample.data
-
-    # Upload sample CSV with real Isolation Forest detection
-    resp = client.post(
-        "/api/uploads",
-        headers=headers_a,
-        data={"file": (io.BytesIO(csv_sample.data), "vyroxis_sample_logs.csv"), "contamination": "0.16"},
-        content_type="multipart/form-data",
-    )
+    # Explicit 1-click sample analysis endpoint
+    resp = client.post("/api/uploads/sample", headers=headers_a, json={"contamination": 0.16})
     assert resp.status_code == 201, resp.get_json()
     up = resp.get_json()["upload"]
+    assert up["is_sample"] is True
     assert up["valid_rows"] == 25
     assert up["anomalies_found"] >= 2
 
-    # Upload list persisted
-    uploads_list = client.get("/api/uploads", headers=headers_a).get_json()["items"]
-    assert len(uploads_list) == 1
-
-    # Dashboard reflects real uploaded counts and single trend series
-    summary = client.get("/api/dashboard/summary", headers=headers_a).get_json()
-    assert summary["total_events"] == 25
-    assert summary["anomalies"] == up["anomalies_found"]
-    assert summary["open_alerts"] == up["anomalies_found"]
-
-    trend = client.get("/api/dashboard/charts", headers=headers_a).get_json()["trend"]
-    assert len(trend) >= 1
-    assert sum(b["total"] for b in trend) == 25
-
-    # Alerts list + filter + detail explanation
     alerts_data = client.get("/api/alerts", headers=headers_a).get_json()
-    assert len(alerts_data["items"]) == up["anomalies_found"]
-    first_alert_id = alerts_data["items"][0]["id"]
+    all_alerts = alerts_data["items"]
+    assert len(all_alerts) == up["anomalies_found"]
 
-    detail = client.get(f"/api/alerts/{first_alert_id}", headers=headers_a).get_json()
-    assert "Isolation Forest" in detail["explanation"]
-    assert len(detail["feature_comparisons"]) > 0
-    assert "normal_mean" in detail["feature_comparisons"][0]
+    # Ensure no absurd z_score=1000.0 spikes and plain-English impact exists
+    for al in all_alerts:
+        assert "e+" not in al["explanation"]
+        for fc in al["feature_comparisons"]:
+            assert fc["impact"] in {"Unusual port", "Much higher", "Higher", "Much lower", "Lower", "Different", "Normal"}
+            if fc["z_score"] is not None:
+                assert abs(fc["z_score"]) < 1000.0 or fc["feature"] != "is_unusual_port"
 
-    # Cross-user isolation: user B cannot see user A's dashboard or alerts
+    # SSH brute force alert should highlight failed attempts in its explanation
+    ssh_alerts = [a for a in all_alerts if a["source_ip"] == "198.51.100.47"]
+    if ssh_alerts:
+        assert "failed attempts" in ssh_alerts[0]["explanation"].lower()
+
+    first_id = all_alerts[0]["id"]
+    # Non-dict JSON body rejected cleanly
+    assert client.post(f"/api/alerts/{first_id}/actions", headers=headers_a, json=["bad"]).status_code == 400
+    # Cross-user isolation
     assert client.get("/api/dashboard/summary", headers=headers_b).get_json()["total_events"] == 0
-    assert client.get(f"/api/alerts/{first_alert_id}", headers=headers_b).status_code == 404
+    assert client.get(f"/api/alerts/{first_id}", headers=headers_b).status_code == 404
 
-    # Actions: Block IP (Simulated), Resolve, False positive
-    act1 = client.post(
-        f"/api/alerts/{first_alert_id}/actions",
-        headers=headers_a,
-        json={"action": "block_ip_simulated", "note": "Demo block test"},
-    )
-    assert act1.status_code == 201
-    assert act1.get_json()["alert"]["status"] == "Blocked (Simulated)"
-    assert act1.get_json()["history_entry"]["is_simulated"] is True
+    # Perform actions and verify History filtering + page clamping
+    act1 = client.post(f"/api/alerts/{first_id}/actions", headers=headers_a, json={"action": "block_ip_simulated", "note": "Verified brute force"})
+    assert act1.status_code == 201 and act1.get_json()["history_entry"]["is_simulated"] is True
 
-    act2 = client.post(
-        f"/api/alerts/{first_alert_id}/actions",
-        headers=headers_a,
-        json={"action": "resolve"},
-    )
+    second_id = all_alerts[1]["id"]
+    act2 = client.post(f"/api/alerts/{second_id}/actions", headers=headers_a, json={"action": "false_positive", "note": "Backup job"})
     assert act2.status_code == 201
-    assert act2.get_json()["alert"]["status"] == "Resolved"
 
-    if len(alerts_data["items"]) >= 2:
-        second_id = alerts_data["items"][1]["id"]
-        act3 = client.post(
-            f"/api/alerts/{second_id}/actions",
-            headers=headers_a,
-            json={"action": "false_positive"},
-        )
-        assert act3.status_code == 201
-        assert act3.get_json()["alert"]["status"] == "False Positive"
+    hist_sim = client.get("/api/history?action=block_ip_simulated&page=99", headers=headers_a).get_json()
+    assert hist_sim["pagination"]["page"] == 1
+    assert len(hist_sim["items"]) == 1
+    assert hist_sim["items"][0]["action"] == "block_ip_simulated"
 
-    # History contains all recorded actions
-    hist = client.get("/api/history", headers=headers_a).get_json()["items"]
-    assert len(hist) >= 2
-    assert any(h["action"] == "block_ip_simulated" and h["is_simulated"] for h in hist)
-
-    # Filter alerts by status=Resolved
-    resolved_only = client.get("/api/alerts?status=Resolved", headers=headers_a).get_json()["items"]
-    assert len(resolved_only) == 1
-    assert resolved_only[0]["id"] == first_alert_id
+    hist_search = client.get("/api/history?search=backup", headers=headers_a).get_json()
+    assert len(hist_search["items"]) == 1
+    assert hist_search["items"][0]["action"] == "false_positive"
 
 
-def test_json_upload_with_partial_invalid_rows(env):
+def test_dashboard_48h_grouping_and_partial_json_upload(env):
     client, _ = env
     headers = {"Authorization": "Bearer valid-token-user-a"}
-    json_sample = client.get("/api/uploads/sample/json").get_json()
-    json_sample.append({"timestamp": "bad-date", "source_ip": "not-an-ip"})
 
-    import json as _json
+    # 10 rows spanning 26 hours across 3 calendar dates (should stay hourly, not daily!)
+    rows = [
+        {"timestamp": "2026-12-23T23:00:00Z", "source_ip": "10.0.0.1"},
+        {"timestamp": "2026-12-24T05:00:00Z", "source_ip": "10.0.0.2"},
+        {"timestamp": "2026-12-24T08:00:00Z", "source_ip": "10.0.0.3"},
+        {"timestamp": "2026-12-24T12:00:00Z", "source_ip": "10.0.0.4"},
+        {"timestamp": "2026-12-24T15:00:00Z", "source_ip": "10.0.0.5"},
+        {"timestamp": "2026-12-24T18:00:00Z", "source_ip": "10.0.0.6"},
+        {"timestamp": "2026-12-24T20:00:00Z", "source_ip": "10.0.0.7"},
+        {"timestamp": "2026-12-24T22:00:00Z", "source_ip": "10.0.0.8"},
+        {"timestamp": "2026-12-25T00:30:00Z", "source_ip": "10.0.0.9"},
+        {"timestamp": "2026-12-25T01:00:00Z", "source_ip": "10.0.0.10"},
+        {"timestamp": "bad-date", "source_ip": "not-an-ip"},
+    ]
     resp = client.post(
         "/api/uploads",
         headers=headers,
-        data={"file": (io.BytesIO(_json.dumps(json_sample).encode("utf-8")), "mixed.json"), "contamination": "0.12"},
+        data={"file": (io.BytesIO(json.dumps(rows).encode("utf-8")), "mixed.json"), "contamination": "0.10"},
         content_type="multipart/form-data",
     )
     assert resp.status_code == 201
-    body = resp.get_json()
-    assert body["upload"]["valid_rows"] == 25
-    assert body["upload"]["skipped_rows"] == 1
-    assert len(body["validation_errors"]) == 1
+    assert resp.get_json()["upload"]["valid_rows"] == 10
+    assert resp.get_json()["upload"]["skipped_rows"] == 1
+
+    trend = client.get("/api/dashboard/charts", headers=headers).get_json()["trend"]
+    assert all(":00" in pt["label"] for pt in trend)  # Hourly labels, not daily

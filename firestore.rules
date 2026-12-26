@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Drafted for the simplified Vyroxis schema (NOT yet released to live vyroxis-db until deploy approval).
+// Active Firestore rules for the simplified Vyroxis schema (released to vyroxis-db).
 // Collections: users, uploads, events, alerts, action_history
 // Access Matrix (all writes are server-owned via Firebase Admin SDK verifying ID tokens):
 // - /users/{uid}: get = owner only; list/create/update/delete = false

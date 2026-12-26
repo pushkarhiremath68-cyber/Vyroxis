@@ -1,11 +1,23 @@
 """Dashboard KPI and single trend-chart endpoints backed by Firestore."""
 
 from collections import defaultdict
+from datetime import datetime, timezone
 from flask import Blueprint, g, jsonify
 from app.firestore_db import list_owner_docs
 from app.utils.auth import auth_required
 
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/api/dashboard")
+
+
+def _parse_iso(ts: str) -> datetime | None:
+    if not ts:
+        return None
+    try:
+        norm = ts[:-1] + "+00:00" if ts[-1] in ("Z", "z") else ts
+        dt = datetime.fromisoformat(norm)
+        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
 
 
 @dashboard_bp.route("/summary", methods=["GET"])
@@ -35,15 +47,22 @@ def charts():
     if not events:
         return jsonify({"trend": []}), 200
 
-    # Group by day if events span > 48h, otherwise by hour
-    timestamps = sorted(str(e.get("timestamp", "")) for e in events if e.get("timestamp"))
-    unique_days = {t[:10] for t in timestamps if len(t) >= 10}
-    by_day = len(unique_days) > 2
+    # Group by day when actual elapsed span exceeds 48 hours, otherwise by hour
+    parsed_times = [dt for dt in (_parse_iso(str(e.get("timestamp", ""))) for e in events) if dt is not None]
+    if len(parsed_times) >= 2:
+        span_hours = (max(parsed_times) - min(parsed_times)).total_seconds() / 3600.0
+        by_day = span_hours > 48.0
+    else:
+        by_day = False
 
     buckets: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "anomalies": 0})
     for e in events:
-        ts = str(e.get("timestamp", ""))
-        key = ts[:10] if by_day else ts[:13]
+        dt = _parse_iso(str(e.get("timestamp", "")))
+        if dt is not None:
+            key = dt.strftime("%Y-%m-%d") if by_day else dt.strftime("%Y-%m-%dT%H")
+        else:
+            raw = str(e.get("timestamp", ""))
+            key = raw[:10] if by_day else raw[:13]
         if not key:
             continue
         buckets[key]["total"] += 1

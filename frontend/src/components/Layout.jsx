@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, History, LayoutDashboard, LogOut, Menu, Shield, Upload, X } from 'lucide-react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 
 const NAV_ITEMS = [
@@ -39,9 +39,7 @@ export default function Layout() {
         setOpenAlerts(snap.docs.filter((d) => d.data()?.status === 'Open').length);
       },
       (err) => {
-        if (err?.message?.includes('Missing or insufficient permissions')) {
-          handleFirestoreError(err, OperationType.LIST, 'alerts');
-        }
+        console.warn('Alerts badge listener warning:', err?.message || err);
       }
     );
     return () => unsub();

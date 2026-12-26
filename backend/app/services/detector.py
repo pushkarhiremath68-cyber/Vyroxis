@@ -1,5 +1,6 @@
 """Fit scikit-learn Isolation Forest directly on uploaded network log batches."""
 
+import math
 import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
@@ -14,8 +15,17 @@ FEATURES = [
     ("failed_attempts", "Failed Attempts", False),
     ("bytes_per_packet", "Bytes / Packet", True),
     ("packets_per_sec", "Packets / Sec", True),
-    ("is_unusual_port", "Unusual Port (0/1)", False),
+    ("is_unusual_port", "Unusual Port", False),
 ]
+
+
+def _fmt_num(val: float) -> str:
+    """Format numbers cleanly for human-readable alert explanations (no scientific notation)."""
+    if abs(val) >= 100:
+        return f"{val:,.0f}"
+    if float(val).is_integer():
+        return f"{int(val)}"
+    return f"{val:,.2f}".rstrip("0").rstrip(".")
 
 
 def _enrich_features(row: dict) -> dict[str, float]:
@@ -53,6 +63,24 @@ def _severity_from_score(score: float, anomaly_scores: np.ndarray) -> str:
     return "Low"
 
 
+def _impact_label(key: str, obs: float, mean: float, z: float | None) -> str:
+    if key == "is_unusual_port":
+        return "Unusual port" if obs >= 0.5 and mean < 0.5 else "Normal"
+    if obs == mean:
+        return "Normal"
+    if z is None:
+        return "Different" if abs(obs - mean) > 0 else "Normal"
+    if z >= 3.0:
+        return "Much higher"
+    if z >= 1.5:
+        return "Higher"
+    if z <= -3.0:
+        return "Much lower"
+    if z <= -1.5:
+        return "Lower"
+    return "Normal"
+
+
 def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[list[dict], list[dict], dict]:
     """Fit StandardScaler + IsolationForest directly on the uploaded rows.
 
@@ -63,13 +91,19 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
             f"At least {MIN_ROWS_FOR_DETECTION} valid rows are required to run Isolation Forest (got {len(rows)})."
         )
 
-    contamination = max(0.01, min(float(contamination), 0.40))
+    contam = float(contamination)
+    if not math.isfinite(contam) or contam < 0.01 or contam > 0.40:
+        raise ValueError("Sensitivity must be a finite number between 0.01 and 0.40.")
+
     enriched = [_enrich_features(r) for r in rows]
 
     raw_matrix = np.asarray(
         [[e[key] for key, _, _ in FEATURES] for e in enriched],
         dtype=float,
     )
+    if not np.all(np.isfinite(raw_matrix)):
+        raise ValueError("Uploaded data contains invalid non-finite numeric values.")
+
     proc_matrix = raw_matrix.copy()
     for col_idx, (_, _, log_scale) in enumerate(FEATURES):
         if log_scale:
@@ -80,7 +114,7 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
 
     model = IsolationForest(
         n_estimators=150,
-        contamination=contamination,
+        contamination=contam,
         random_state=42,
         n_jobs=1,
     )
@@ -98,7 +132,7 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
             "label": label,
             "mean": round(float(np.mean(col_vals)), 2),
             "median": round(float(np.median(col_vals)), 2),
-            "std": round(float(max(np.std(col_vals), 1e-3)), 3),
+            "std": round(float(np.std(col_vals)), 4),
         }
 
     flagged_scores = scores[preds == -1]
@@ -121,41 +155,70 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
 
         if is_anomaly:
             comparisons = []
-            reasons = []
+            reason_candidates: list[tuple[float, str]] = []
+
             for col_idx, (key, label, _) in enumerate(FEATURES):
                 obs = round(float(raw_matrix[idx, col_idx]), 2)
                 st = baseline[key]
-                z = (obs - st["mean"]) / st["std"]
+                std = st["std"]
+                if std < 1e-6:
+                    # Constant normal baseline: avoid misleading z=1000.0 spikes
+                    z_val = None
+                    is_unusual = abs(obs - st["mean"]) > 0
+                    sort_strength = 999.0 if (key == "is_unusual_port" and obs >= 0.5) else (500.0 if is_unusual else 0.0)
+                else:
+                    z_val = round(float((obs - st["mean"]) / std), 2)
+                    is_unusual = abs(z_val) >= 1.5 and obs != st["mean"]
+                    sort_strength = abs(z_val)
+
                 ratio = round(obs / st["mean"], 1) if st["mean"] > 0 else None
+                impact = _impact_label(key, obs, st["mean"], z_val)
+
                 comparisons.append({
                     "feature": key,
                     "label": label,
                     "observed": obs,
                     "normal_mean": st["mean"],
                     "normal_median": st["median"],
-                    "z_score": round(float(z), 2),
+                    "z_score": z_val,
+                    "ratio": ratio,
+                    "impact": impact,
+                    "is_unusual": is_unusual,
                 })
-                if abs(z) >= 1.5 and (obs != st["mean"]):
-                    if key == "is_unusual_port" and obs == 1.0:
-                        reasons.append(f"unusual destination port ({row['dest_port']})")
-                    elif ratio is not None and ratio >= 1.5:
-                        reasons.append(f"{label.lower()} is {obs:g} vs normal avg {st['mean']:g} ({ratio}×)")
-                    else:
-                        reasons.append(f"{label.lower()} is {obs:g} vs normal avg {st['mean']:g}")
 
-            comparisons.sort(key=lambda c: abs(c["z_score"]), reverse=True)
-            top_reasons = reasons[:3]
+                if is_unusual:
+                    if key == "is_unusual_port" and obs >= 0.5:
+                        reason_candidates.append((sort_strength, f"uncommon destination port ({row['dest_port']})"))
+                    elif ratio is not None and ratio >= 1.5:
+                        reason_candidates.append(
+                            (sort_strength, f"{label.lower()} is {_fmt_num(obs)} vs normal avg {_fmt_num(st['mean'])} ({_fmt_num(ratio)}× higher)")
+                        )
+                    elif ratio is not None and 0 < ratio <= 0.6:
+                        reason_candidates.append(
+                            (sort_strength, f"{label.lower()} is {_fmt_num(obs)} vs normal avg {_fmt_num(st['mean'])} (lower than usual)")
+                        )
+                    else:
+                        reason_candidates.append(
+                            (sort_strength, f"{label.lower()} is {_fmt_num(obs)} vs normal avg {_fmt_num(st['mean'])}")
+                        )
+
+            comparisons.sort(
+                key=lambda c: (
+                    1 if c["is_unusual"] else 0,
+                    999.0 if (c["feature"] == "is_unusual_port" and c["is_unusual"]) else (abs(c["z_score"]) if c["z_score"] is not None else (500.0 if c["is_unusual"] else 0.0)),
+                ),
+                reverse=True,
+            )
+            reason_candidates.sort(key=lambda item: item[0], reverse=True)
+            top_reasons = [text for _, text in reason_candidates[:3]]
+
             if top_reasons:
-                explanation = (
-                    f"Flagged by Isolation Forest (score {score}) because "
-                    + "; ".join(top_reasons)
-                    + "."
-                )
+                explanation = "Flagged because " + "; ".join(top_reasons) + "."
             else:
                 top_f = comparisons[0]
                 explanation = (
-                    f"Flagged by Isolation Forest (score {score}) based on combined feature deviation "
-                    f"(largest difference: {top_f['label']} {top_f['observed']:g} vs normal avg {top_f['normal_mean']:g})."
+                    f"Flagged based on combined traffic pattern differences "
+                    f"(largest difference: {top_f['label']} {_fmt_num(top_f['observed'])} vs normal avg {_fmt_num(top_f['normal_mean'])})."
                 )
 
             alerts.append({

@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 import io
 import ipaddress
 import json
+import math
+from pathlib import Path
+import re
 from typing import Any
 
 MAX_ROWS = 5000
@@ -23,6 +26,14 @@ NUMERIC_DEFAULTS = {
 }
 
 
+def safe_filename(filename: str) -> str:
+    """Strip directory traversal characters and clamp upload display name."""
+    raw = str(filename or "").replace("\\", "/")
+    base = Path(raw).name.strip()
+    cleaned = re.sub(r"[^\w.\- ]+", "_", base)
+    return (cleaned or "uploaded_logs")[:120]
+
+
 def is_valid_ip(value: Any) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
@@ -37,7 +48,10 @@ def parse_timestamp(value: Any) -> str:
     raw = str(value or "").strip()
     if not raw:
         raise ValueError("timestamp is required")
-    normalized = raw.replace("Z", "+00:00").replace(" ", "T")
+    # Support lowercase 'z' or uppercase 'Z' UTC suffixes and single-space separators
+    normalized = raw[:-1] + "+00:00" if raw[-1] in ("Z", "z") else raw
+    if " " in normalized and "T" not in normalized:
+        normalized = normalized.replace(" ", "T", 1)
     try:
         dt = datetime.fromisoformat(normalized)
     except ValueError:
@@ -50,42 +64,52 @@ def parse_timestamp(value: Any) -> str:
 def _parse_num(raw: Any, name: str, default: float, min_val: float, max_val: float, is_int: bool = False):
     if raw is None or str(raw).strip() == "":
         return int(default) if is_int else float(default)
+    if isinstance(raw, bool):
+        raise ValueError(f"{name} must be numeric (got boolean '{raw}')")
     try:
         val = float(raw)
     except (TypeError, ValueError):
         raise ValueError(f"{name} must be numeric (got '{raw}')")
+    if not math.isfinite(val):
+        raise ValueError(f"{name} must be a finite number (got '{raw}')")
     if val < min_val or val > max_val:
         raise ValueError(f"{name} must be between {min_val} and {max_val}")
-    return int(val) if is_int else round(val, 2)
+    return int(round(val)) if (is_int and val.is_integer()) else (int(val) if is_int else round(val, 2))
 
 
-def validate_log_row(row: dict[str, Any], row_num: int) -> tuple[dict[str, Any] | None, str | None]:
+def validate_log_row(row: dict[str, Any], row_num: int) -> tuple[dict[str, Any] | None, str | None, str | None]:
+    """Validate one row. Returns (clean_row, error_message, warning_message)."""
     if not isinstance(row, dict):
-        return None, f"Row {row_num}: expected a JSON object"
+        return None, f"Row {row_num}: expected a JSON object", None
+
+    warning = None
+    if None in row and row[None]:
+        extra_count = len(row[None]) if isinstance(row[None], list) else 1
+        warning = f"Row {row_num}: ignored {extra_count} extra column(s) beyond the header."
 
     # Normalize keys to lowercase stripped strings
     norm = {str(k).strip().lower(): v for k, v in row.items() if k is not None}
 
     missing = [col for col in REQUIRED_COLUMNS if col not in norm or str(norm[col] or "").strip() == ""]
     if missing:
-        return None, f"Row {row_num}: missing required field(s): {', '.join(sorted(missing))}"
+        return None, f"Row {row_num}: missing required field(s): {', '.join(sorted(missing))}", warning
 
     try:
         timestamp = parse_timestamp(norm.get("timestamp"))
     except ValueError as exc:
-        return None, f"Row {row_num}: {exc}"
+        return None, f"Row {row_num}: {exc}", warning
 
     source_ip = str(norm.get("source_ip", "")).strip()
     if not is_valid_ip(source_ip):
-        return None, f"Row {row_num}: invalid source_ip '{source_ip}'"
+        return None, f"Row {row_num}: invalid source_ip '{source_ip}'", warning
 
     dest_ip_raw = str(norm.get("dest_ip", "") or "").strip()
     if dest_ip_raw and not is_valid_ip(dest_ip_raw):
-        return None, f"Row {row_num}: invalid dest_ip '{dest_ip_raw}'"
+        return None, f"Row {row_num}: invalid dest_ip '{dest_ip_raw}'", warning
 
     protocol = str(norm.get("protocol", "TCP") or "TCP").strip().upper()
     if protocol not in VALID_PROTOCOLS:
-        return None, f"Row {row_num}: unsupported protocol '{protocol}'"
+        return None, f"Row {row_num}: unsupported protocol '{protocol}'", warning
 
     try:
         dest_port = _parse_num(norm.get("dest_port"), "dest_port", *NUMERIC_DEFAULTS["dest_port"], is_int=True)
@@ -94,7 +118,7 @@ def validate_log_row(row: dict[str, Any], row_num: int) -> tuple[dict[str, Any] 
         duration_ms = _parse_num(norm.get("duration_ms"), "duration_ms", *NUMERIC_DEFAULTS["duration_ms"], is_int=False)
         failed_attempts = _parse_num(norm.get("failed_attempts"), "failed_attempts", *NUMERIC_DEFAULTS["failed_attempts"], is_int=True)
     except ValueError as exc:
-        return None, f"Row {row_num}: {exc}"
+        return None, f"Row {row_num}: {exc}", warning
 
     return {
         "timestamp": timestamp,
@@ -106,18 +130,18 @@ def validate_log_row(row: dict[str, Any], row_num: int) -> tuple[dict[str, Any] 
         "bytes_transferred": bytes_transferred,
         "duration_ms": duration_ms,
         "failed_attempts": failed_attempts,
-    }, None
+    }, None, warning
 
 
 def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[str, Any]], list[str], str]:
-    """Parse and validate CSV or JSON log bytes. Returns (valid_rows, error_messages, file_format)."""
+    """Parse and validate CSV or JSON log bytes. Returns (valid_rows, messages, file_format)."""
     lower = (filename or "").lower()
     if lower.endswith(".csv"):
         fmt = "csv"
     elif lower.endswith(".json"):
         fmt = "json"
     else:
-        raise ValueError("Unsupported file type. Upload a .csv or .json file.")
+        raise ValueError("Unsupported file type. Please upload a .csv or .json file.")
 
     try:
         text = content_bytes.decode("utf-8-sig")
@@ -132,11 +156,23 @@ def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[
         reader = csv.DictReader(io.StringIO(text))
         if not reader.fieldnames:
             raise ValueError("CSV file is missing a header row.")
-        headers = {h.strip().lower() for h in reader.fieldnames if h}
-        missing_headers = REQUIRED_COLUMNS - headers
+        normalized_headers = [h.strip().lower() for h in reader.fieldnames if h and h.strip()]
+        seen: set[str] = set()
+        dups: list[str] = []
+        for h in normalized_headers:
+            if h in seen and h not in dups:
+                dups.append(h)
+            seen.add(h)
+        if dups:
+            raise ValueError(f"CSV header contains duplicate column(s): {', '.join(dups)}")
+        missing_headers = REQUIRED_COLUMNS - set(normalized_headers)
         if missing_headers:
             raise ValueError(f"CSV header is missing required column(s): {', '.join(sorted(missing_headers))}")
-        raw_rows = list(reader)
+        # Skip completely blank lines
+        raw_rows = [
+            r for r in reader
+            if any(str(v or "").strip() for k, v in r.items() if k is not None)
+        ]
     else:
         try:
             parsed = json.loads(text)
@@ -155,18 +191,23 @@ def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[
         raise ValueError(f"Too many rows ({len(raw_rows)}). Maximum allowed per upload is {MAX_ROWS}.")
 
     valid: list[dict[str, Any]] = []
-    errors: list[str] = []
+    messages: list[str] = []
     for idx, row in enumerate(raw_rows, start=1):
-        clean, err = validate_log_row(row, idx)
+        clean, err, warn = validate_log_row(row, idx)
         if err:
-            if len(errors) < 25:
-                errors.append(err)
-            elif len(errors) == 25:
-                errors.append("Additional validation errors omitted.")
+            if len(messages) < 25:
+                messages.append(err)
+            elif len(messages) == 25:
+                messages.append("Additional validation messages omitted.")
         else:
             valid.append(clean)
+            if warn:
+                if len(messages) < 25:
+                    messages.append(warn)
+                elif len(messages) == 25:
+                    messages.append("Additional validation messages omitted.")
 
-    return valid, errors, fmt
+    return valid, messages, fmt
 
 
 def clamp_pagination(page_arg: Any, per_page_arg: Any, max_per_page: int = 100) -> tuple[int, int]:

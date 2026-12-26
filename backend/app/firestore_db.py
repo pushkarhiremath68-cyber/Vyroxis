@@ -1,4 +1,4 @@
-"""Firestore Enterprise database helpers for Vyroxis (strict ownerId isolation)."""
+"""Firestore Enterprise database helpers for Vyroxis (strict ownerId isolation + atomic writes)."""
 
 from datetime import datetime, timezone
 import threading
@@ -58,6 +58,40 @@ def get_owner_doc(collection_name: str, doc_id: str, owner_id: str) -> dict[str,
     return data
 
 
+def commit_writes_atomic(db: Any, operations: list[tuple[Any, dict[str, Any], bool]]) -> None:
+    """Commit all (ref, data, merge) ops atomically when <= 450, else batched with best-effort rollback."""
+    if not operations:
+        return
+    if len(operations) <= 450:
+        batch = db.batch()
+        for ref, data, merge in operations:
+            batch.set(ref, data, merge=merge)
+        batch.commit()
+        return
+
+    committed_refs: list[Any] = []
+    try:
+        for i in range(0, len(operations), 400):
+            chunk = operations[i : i + 400]
+            batch = db.batch()
+            for ref, data, merge in chunk:
+                batch.set(ref, data, merge=merge)
+            batch.commit()
+            committed_refs.extend(ref for ref, _, _ in chunk)
+    except Exception:
+        # Best-effort cleanup of already-written docs so partial uploads don't leave orphaned rows
+        for i in range(0, len(committed_refs), 400):
+            cleanup = db.batch()
+            for ref in committed_refs[i : i + 400]:
+                if hasattr(cleanup, "delete"):
+                    cleanup.delete(ref)
+            try:
+                cleanup.commit()
+            except Exception:
+                pass
+        raise
+
+
 def write_batch_docs(collection_name: str, docs: list[dict[str, Any]]) -> list[str]:
     """Persist multiple documents in Firestore batches of <= 400 and return their IDs."""
     db = get_fs()
@@ -78,5 +112,6 @@ __all__ = [
     "get_fs",
     "list_owner_docs",
     "get_owner_doc",
+    "commit_writes_atomic",
     "write_batch_docs",
 ]

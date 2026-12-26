@@ -1,9 +1,24 @@
 """Vyroxis simplified Flask application factory (Firebase Auth + Firestore + upload-fitted Isolation Forest)."""
 
+import os
 from pathlib import Path
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from app.config import Config, FRONTEND_DIST_DIR
+
+_STATIC_EXTS = {
+    ".js", ".css", ".map", ".jpg", ".jpeg", ".png", ".gif", ".webp",
+    ".svg", ".ico", ".woff", ".woff2", ".ttf", ".json", ".txt", ".csv",
+}
+
+_DEFAULT_CORS_ORIGINS = [
+    "https://vyroxis.cloud.run",
+    "https://vyroxis-61140930657.asia-southeast1.run.app",
+    "https://vyroxis-a7zuewnnxa-as.a.run.app",
+    "http://localhost:5000",
+    "http://localhost:5173",
+    "http://localhost:8080",
+]
 
 
 def create_app(config_override: dict | None = None) -> Flask:
@@ -12,9 +27,12 @@ def create_app(config_override: dict | None = None) -> Flask:
     if config_override:
         app.config.update(config_override)
 
+    env_origins = os.environ.get("CORS_ORIGINS", "").strip()
+    origins = [o.strip() for o in env_origins.split(",") if o.strip()] if env_origins else _DEFAULT_CORS_ORIGINS
+
     CORS(
         app,
-        resources={r"/api/*": {"origins": "*"}},
+        resources={r"/api/*": {"origins": origins}},
         allow_headers=["Content-Type", "Authorization"],
         methods=["GET", "POST", "OPTIONS"],
     )
@@ -32,16 +50,20 @@ def create_app(config_override: dict | None = None) -> Flask:
     def health():
         return jsonify({"status": "ok", "service": "Vyroxis"}), 200
 
+    @app.route("/api/<path:_subpath>", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+    def api_not_found(_subpath: str):
+        return jsonify({"error": "API endpoint not found"}), 404
+
     @app.errorhandler(400)
     def bad_request(err):
         return jsonify({"error": "Bad request", "details": str(err)}), 400
 
     @app.errorhandler(401)
-    def unauthorized(err):
+    def unauthorized(_err):
         return jsonify({"error": "Unauthorized"}), 401
 
     @app.errorhandler(404)
-    def not_found(err):
+    def not_found(_err):
         return jsonify({"error": "Resource not found"}), 404
 
     @app.errorhandler(413)
@@ -55,8 +77,6 @@ def create_app(config_override: dict | None = None) -> Flask:
     @app.route("/", defaults={"path": ""})
     @app.route("/<path:path>")
     def serve_spa(path: str):
-        if path.startswith("api/"):
-            return jsonify({"error": "API endpoint not found"}), 404
         dist = Path(FRONTEND_DIST_DIR)
         if dist.exists():
             if path in ("", "index.html"):
@@ -66,6 +86,8 @@ def create_app(config_override: dict | None = None) -> Flask:
             candidate = dist / path
             if path and candidate.exists() and candidate.is_file():
                 return send_from_directory(str(dist), path)
+            if path and Path(path).suffix.lower() in _STATIC_EXTS:
+                return jsonify({"error": "File not found"}), 404
             index_file = dist / "index.html"
             if index_file.exists():
                 return send_from_directory(str(dist), "index.html")

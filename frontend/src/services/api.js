@@ -1,9 +1,12 @@
 import axios from 'axios';
+import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 
 const api = axios.create({
   baseURL: '/api',
 });
+
+let handlingUnauthorized = false;
 
 api.interceptors.request.use(async (config) => {
   const currentUser = auth.currentUser;
@@ -16,9 +19,21 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error?.response?.status === 401) {
-      window.dispatchEvent(new CustomEvent('vyroxis:unauthorized'));
+  async (error) => {
+    const status = error?.response?.status;
+    const url = String(error?.config?.url || '');
+    if (status === 401 && !url.includes('/auth/logout') && !handlingUnauthorized) {
+      handlingUnauthorized = true;
+      try {
+        if (auth.currentUser) {
+          await signOut(auth).catch(() => {});
+        }
+        window.dispatchEvent(new CustomEvent('vyroxis:unauthorized'));
+      } finally {
+        setTimeout(() => {
+          handlingUnauthorized = false;
+        }, 1000);
+      }
     }
     return Promise.reject(error);
   }

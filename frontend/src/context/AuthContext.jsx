@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db } from '../firebase';
 import api from '../services/api';
 
 const AuthContext = createContext(null);
@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
 
     let unsubProfile = null;
     let authGen = 0;
+
     const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
       const currentGen = ++authGen;
       if (unsubProfile) {
@@ -45,20 +46,26 @@ export function AuthProvider({ children }) {
         email: fbUser.email || '',
         full_name: fbUser.displayName || (fbUser.email || 'Operator').split('@')[0],
         photo_url: fbUser.photoURL || '',
-        role: 'analyst',
       };
-      setUser(fallbackProfile);
 
       try {
-        // Trigger backend token verification, profile upsert, and starter demo workspace seeding
+        // Verify Firebase ID token on the backend and sync the user profile document
         const { data } = await api.get('/auth/me');
         if (currentGen !== authGen) return;
-        if (data?.user) {
-          setUser(data.user);
-        }
+        setUser(data?.user || fallbackProfile);
+        setAuthError('');
       } catch (err) {
         if (currentGen !== authGen) return;
+        if (err?.response?.status === 401) {
+          setAuthError('Your sign-in session expired or could not be verified. Please sign in again.');
+          setUser(null);
+          signOut(auth).catch(() => {});
+          setLoading(false);
+          return;
+        }
+        // Transient network error: show signed-in identity while backend recovers
         console.warn('Profile sync warning:', err?.response?.data || err?.message);
+        setUser(fallbackProfile);
       } finally {
         if (currentGen === authGen) {
           setLoading(false);
@@ -78,15 +85,14 @@ export function AuthProvider({ children }) {
         },
         (err) => {
           if (currentGen !== authGen) return;
-          if (err?.message?.includes('Missing or insufficient permissions')) {
-            handleFirestoreError(err, OperationType.GET, `users/${fbUser.uid}`);
-          }
+          console.warn('Firestore profile listener warning:', err?.message || err);
         }
       );
     });
 
     const handleUnauth = () => {
       setUser(null);
+      setAuthError('Your session expired. Please sign in again.');
     };
     window.addEventListener('vyroxis:unauthorized', handleUnauth);
 
@@ -129,7 +135,7 @@ export function AuthProvider({ children }) {
         setAuthError(
           code === 'auth/unauthorized-domain'
             ? 'This domain is still authorizing sign-in. Open in a standalone browser tab or reload in ~60 seconds.'
-            : 'Sign-in popup could not complete here. Use the link below to open in a full browser tab.'
+            : 'Sign-in popup could not complete here. Open this page in a full browser tab and try again.'
         );
       } else {
         setAuthError(err?.message || 'Unable to sign in with Google. Please try again.');
@@ -140,9 +146,13 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
+      if (auth.currentUser) {
+        await api.post('/auth/logout').catch(() => {});
+      }
       await signOut(auth);
     } finally {
       setUser(null);
+      setAuthError('');
     }
   }, []);
 

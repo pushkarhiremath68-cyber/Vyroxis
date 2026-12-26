@@ -1,9 +1,15 @@
 """Firebase Auth ID Token verification for Vyroxis Flask API."""
 
 from functools import wraps
+import threading
+import time
 from firebase_admin import auth as fb_auth
 from flask import g, jsonify, request
 from app.firestore_db import ensure_firebase_app, get_fs, utc_now_iso
+
+_PROFILE_CACHE_TTL_SEC = 600
+_cache_lock = threading.Lock()
+_profile_cache: dict[tuple[int, str], tuple[float, dict]] = {}
 
 
 def extract_bearer_token() -> str | None:
@@ -14,9 +20,18 @@ def extract_bearer_token() -> str | None:
     return None
 
 
-def _upsert_user_profile(decoded: dict) -> dict:
+def _upsert_user_profile(decoded: dict, force_sync: bool = False) -> dict:
     db = get_fs()
     uid = str(decoded.get("uid", ""))
+    cache_key = (id(db), uid)
+    now_ts = time.monotonic()
+
+    if not force_sync:
+        with _cache_lock:
+            cached = _profile_cache.get(cache_key)
+            if cached and (now_ts - cached[0]) < _PROFILE_CACHE_TTL_SEC:
+                return dict(cached[1])
+
     email = str(decoded.get("email", "") or "")
     name = str(decoded.get("name") or (email.split("@")[0] if email else "Operator"))
     photo_url = str(decoded.get("picture") or "")
@@ -39,7 +54,10 @@ def _upsert_user_profile(decoded: dict) -> dict:
         "last_login": now_iso,
     }
     ref.set(profile, merge=True)
-    return {**profile, "id": uid}
+    result = {**profile, "id": uid}
+    with _cache_lock:
+        _profile_cache[cache_key] = (now_ts, result)
+    return dict(result)
 
 
 def auth_required(fn):
@@ -56,7 +74,8 @@ def auth_required(fn):
         uid = decoded.get("uid")
         if not uid:
             return jsonify({"error": "Invalid authentication token", "code": "UNAUTHORIZED"}), 401
-        g.current_user = _upsert_user_profile(decoded)
+        force_sync = request.path == "/api/auth/me"
+        g.current_user = _upsert_user_profile(decoded, force_sync=force_sync)
         return fn(*args, **kwargs)
 
     return wrapper

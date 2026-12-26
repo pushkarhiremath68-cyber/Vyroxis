@@ -2,7 +2,7 @@
 
 import time
 from flask import Blueprint, g, jsonify, request
-from app.firestore_db import get_fs, get_owner_doc, list_owner_docs, utc_now_iso
+from app.firestore_db import commit_writes_atomic, get_fs, get_owner_doc, list_owner_docs, utc_now_iso
 from app.utils.auth import auth_required
 from app.utils.validators import VALID_ALERT_ACTIONS, clamp_pagination
 
@@ -39,14 +39,7 @@ def list_alerts():
     search = str(request.args.get("search", "")).strip().lower()
 
     all_alerts = list_owner_docs("alerts", uid)
-    all_alerts.sort(
-        key=lambda a: (
-            0 if a.get("status") == "Open" else 1,
-            _SEV_RANK.get(a.get("severity"), 9),
-            str(a.get("timestamp") or ""),
-        )
-    )
-    # Sort descending by timestamp within open/severity tiers
+    # Sort newest first within Open/non-Open and severity tiers
     all_alerts.sort(key=lambda a: (a.get("timestamp") or "", a.get("seq") or 0), reverse=True)
     all_alerts.sort(key=lambda a: (0 if a.get("status") == "Open" else 1, _SEV_RANK.get(a.get("severity"), 9)))
 
@@ -70,7 +63,10 @@ def list_alerts():
         filtered.append(a)
 
     total = len(filtered)
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = min(page, pages)
     start = (page - 1) * per_page
+
     return jsonify({
         "items": filtered[start : start + per_page],
         "open_count": open_count,
@@ -78,7 +74,7 @@ def list_alerts():
             "page": page,
             "per_page": per_page,
             "total": total,
-            "pages": max(1, (total + per_page - 1) // per_page),
+            "pages": pages,
         },
     }), 200
 
@@ -100,7 +96,12 @@ def perform_alert_action(alert_id: str):
     if not alert:
         return jsonify({"error": "Alert not found"}), 404
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object."}), 400
+
     action = str(data.get("action", "")).strip()
     note = str(data.get("note", "")).strip()[:500]
     if action not in VALID_ALERT_ACTIONS:
@@ -110,8 +111,8 @@ def perform_alert_action(alert_id: str):
     now = utc_now_iso()
     db = get_fs()
 
+    alert_ref = db.collection("alerts").document(alert_id)
     patch = {"status": cfg["status"], "updated_at": now}
-    db.collection("alerts").document(alert_id).set(patch, merge=True)
 
     history_ref = db.collection("action_history").document()
     history_doc = {
@@ -129,11 +130,15 @@ def perform_alert_action(alert_id: str):
         "actor_name": g.current_user.get("full_name", "Operator"),
         "created_at": now,
     }
-    history_ref.set(history_doc)
+
+    commit_writes_atomic(db, [
+        (alert_ref, patch, True),
+        (history_ref, history_doc, False),
+    ])
     history_doc["id"] = history_ref.id
 
     return jsonify({
-        "message": f"{cfg['label']} completed." + (" (Simulated only)" if action == "block_ip_simulated" else ""),
+        "message": f"{cfg['label']} saved." + (" (Simulated only)" if action == "block_ip_simulated" else ""),
         "alert": {**alert, **patch},
         "history_entry": history_doc,
     }), 201

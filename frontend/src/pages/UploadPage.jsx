@@ -1,22 +1,47 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, RefreshCw, Upload } from 'lucide-react';
+import { Download, RefreshCw, Sparkles, Upload, X } from 'lucide-react';
 import api, { downloadSampleFile } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { formatDateTime, formatNumber } from '../utils/format';
 
+const PRESETS = [
+  { label: 'Strict (5%)', value: '0.05' },
+  { label: 'Balanced (10%)', value: '0.10' },
+  { label: 'Sensitive (20%)', value: '0.20' },
+];
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export default function UploadPage() {
   const { addToast } = useToast();
+  const fileInputRef = useRef(null);
+
   const [file, setFile] = useState(null);
+  const [dragging, setDragging] = useState(false);
   const [contamination, setContamination] = useState('0.10');
   const [submitting, setSubmitting] = useState(false);
+  const [runningSample, setRunningSample] = useState(false);
   const [error, setError] = useState('');
   const [validationErrors, setValidationErrors] = useState([]);
+  const [validationWarnings, setValidationWarnings] = useState([]);
   const [result, setResult] = useState(null);
 
   const [uploads, setUploads] = useState([]);
   const [loadingUploads, setLoadingUploads] = useState(true);
   const [listError, setListError] = useState('');
+
+  const clearSelectedFile = () => {
+    setFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const loadUploads = useCallback(async () => {
     setLoadingUploads(true);
@@ -35,20 +60,42 @@ export default function UploadPage() {
     loadUploads();
   }, [loadUploads]);
 
+  const parsedNum = Number(contamination);
+  const sensitivityPct = Number.isFinite(parsedNum) ? Math.round(parsedNum * 100) : 10;
+
+  const handleFilePick = (picked) => {
+    if (!picked) return;
+    setFile(picked);
+    setError('');
+    setValidationErrors([]);
+    setValidationWarnings([]);
+    setResult(null);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragging(false);
+    const dropped = e.dataTransfer?.files?.[0];
+    if (dropped) {
+      handleFilePick(dropped);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setValidationErrors([]);
+    setValidationWarnings([]);
     setResult(null);
 
     if (!file) {
-      setError('Please choose a .csv or .json log file first.');
+      setError('Please choose a .csv or .json file first — or click "Try Sample Logs".');
       return;
     }
 
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('contamination', contamination);
+    formData.append('contamination', String(Number.isFinite(parsedNum) ? parsedNum : 0.10));
 
     setSubmitting(true);
     try {
@@ -56,32 +103,63 @@ export default function UploadPage() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setResult(data.upload);
-      setValidationErrors(data.validation_errors || []);
-      setFile(null);
+      setValidationWarnings(data.validation_warnings || []);
+      const nonWarn = (data.validation_errors || []).filter((m) => !(m.includes('ignored ') && m.includes('extra column')));
+      setValidationErrors(nonWarn);
+      clearSelectedFile();
       addToast(data.message);
       loadUploads();
     } catch (err) {
       setError(err?.response?.data?.error || 'Upload or detection failed.');
       setValidationErrors(err?.response?.data?.validation_errors || []);
+      setValidationWarnings(err?.response?.data?.validation_warnings || []);
     } finally {
       setSubmitting(false);
     }
   };
+
+  const handleRunSample = async () => {
+    setError('');
+    setValidationErrors([]);
+    setValidationWarnings([]);
+    setResult(null);
+    setRunningSample(true);
+    try {
+      const safeSens = Number.isFinite(parsedNum) ? Math.min(0.4, Math.max(0.01, parsedNum)) : 0.16;
+      const { data } = await api.post('/uploads/sample', { contamination: safeSens });
+      setResult(data.upload);
+      addToast(data.message);
+      loadUploads();
+    } catch (err) {
+      setError(err?.response?.data?.error || 'Could not analyze sample logs.');
+    } finally {
+      setRunningSample(false);
+    }
+  };
+
+  const busy = submitting || runningSample;
 
   return (
     <div className="space-y-6">
       <div className="panel p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
           <div>
-            <h2 className="text-base font-semibold text-white">Upload Network Logs</h2>
+            <h2 className="text-base font-semibold text-white">Upload &amp; Analyze Logs</h2>
             <p className="mt-1 text-xs text-zinc-400">
-              Accepted formats: <span className="font-mono text-zinc-200">.csv</span> or{' '}
-              <span className="font-mono text-zinc-200">.json</span> (max 5 MB, 10–5,000 rows).
-              Required columns: <span className="font-mono text-zinc-200">timestamp</span>,{' '}
-              <span className="font-mono text-zinc-200">source_ip</span>.
+              Drop a <span className="font-mono text-zinc-200">.csv</span> or <span className="font-mono text-zinc-200">.json</span> file (10–5,000 rows, max 5 MB), or test instantly with sample data.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              id="try-sample-btn"
+              onClick={handleRunSample}
+              disabled={busy}
+              className="btn-primary text-xs"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {runningSample ? 'Running...' : 'Try Sample Logs'}
+            </button>
             <button type="button" onClick={() => downloadSampleFile('csv')} className="btn-secondary text-xs">
               <Download className="h-3.5 w-3.5" />
               Sample CSV
@@ -93,51 +171,115 @@ export default function UploadPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <label htmlFor="log-file-input" className="field-label">Log File (.csv or .json)</label>
+        <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+          {/* Drag-and-drop / File Picker */}
+          <div>
+            <label htmlFor="log-file-input" className="field-label">1. Choose your log file</label>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={handleDrop}
+              className={`rounded-lg border border-dashed p-5 text-center transition-colors ${
+                dragging
+                  ? 'border-white/60 bg-white/[0.08]'
+                  : 'border-white/[0.16] bg-black/35 hover:border-white/30'
+              }`}
+            >
               <input
+                ref={fileInputRef}
                 id="log-file-input"
                 type="file"
                 accept=".csv,.json,text/csv,application/json"
-                onChange={(e) => {
-                  setFile(e.target.files?.[0] || null);
-                  setError('');
-                }}
-                className="input file:mr-3 file:rounded file:border file:border-white/20 file:bg-white/10 file:px-3 file:py-1 file:text-xs file:font-medium file:text-white hover:file:bg-white/20"
+                onChange={(e) => handleFilePick(e.target.files?.[0] || null)}
+                className="sr-only"
               />
-            </div>
-
-            <div>
-              <label htmlFor="contamination-input" className="field-label">
-                Anomaly Sensitivity ({Math.round(Number(contamination) * 100)}%)
-              </label>
-              <input
-                id="contamination-input"
-                type="number"
-                min="0.01"
-                max="0.40"
-                step="0.01"
-                value={contamination}
-                onChange={(e) => setContamination(e.target.value)}
-                className="input font-mono"
-              />
+              {file ? (
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <span className="font-mono text-xs text-white">{file.name}</span>
+                  <span className="text-xs text-zinc-400">({formatFileSize(file.size)})</span>
+                  <button
+                    type="button"
+                    onClick={clearSelectedFile}
+                    className="inline-flex items-center gap-1 rounded border border-white/20 px-2 py-1 text-[11px] text-zinc-300 hover:border-white/45 hover:text-white"
+                  >
+                    <X className="h-3 w-3" /> Remove
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-xs text-zinc-300">
+                    Drag &amp; drop a CSV or JSON file here, or click below to browse.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn-secondary min-h-[34px] px-3.5 py-1.5 text-xs"
+                  >
+                    Choose File
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
-          <p className="text-xs text-zinc-400">
-            Optional numeric columns:{' '}
-            <span className="font-mono text-zinc-200">
-              dest_ip, protocol, dest_port, packet_count, bytes_transferred, duration_ms, failed_attempts
-            </span>
-            . Isolation Forest is fitted directly on your uploaded rows.
-          </p>
+          {/* Friendly Sensitivity Slider + Presets */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="contamination-input" className="field-label mb-0">
+                2. Detection Sensitivity — <span className="text-white">{sensitivityPct}%</span>
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {PRESETS.map((p) => {
+                  const active = Math.abs(parsedNum - Number(p.value)) < 0.005;
+                  return (
+                    <button
+                      key={p.value}
+                      type="button"
+                      onClick={() => setContamination(p.value)}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] transition-colors ${
+                        active
+                          ? 'border-white bg-white font-semibold text-zinc-950'
+                          : 'border-white/[0.16] bg-black/40 text-zinc-300 hover:border-white/40 hover:text-white'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <input
+              id="contamination-input"
+              type="range"
+              min="0.01"
+              max="0.40"
+              step="0.01"
+              value={Number.isFinite(parsedNum) ? parsedNum : 0.10}
+              onChange={(e) => setContamination(e.target.value)}
+              className="w-full accent-white"
+            />
+            <p className="text-xs text-zinc-400">
+              Controls roughly how many unusual rows get flagged (lower = fewer, stricter alerts; higher = catches more subtle anomalies).
+            </p>
+          </div>
+
+          <details className="rounded-lg border border-white/[0.08] bg-black/30 px-4 py-2.5 text-xs text-zinc-400">
+            <summary className="cursor-pointer font-medium text-zinc-200 hover:text-white">
+              Which columns should my file have?
+            </summary>
+            <div className="mt-2.5 space-y-1.5 leading-relaxed">
+              <p><strong className="text-white">Required:</strong> <span className="font-mono text-zinc-200">timestamp</span> (e.g. <span className="font-mono">2026-12-25T10:15:00Z</span>) and <span className="font-mono text-zinc-200">source_ip</span> (e.g. <span className="font-mono">198.51.100.47</span>).</p>
+              <p><strong className="text-white">Optional (improves accuracy):</strong> <span className="font-mono text-zinc-300">dest_ip, protocol, dest_port, packet_count, bytes_transferred, duration_ms, failed_attempts</span>.</p>
+            </div>
+          </details>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" id="run-detection-btn" disabled={submitting} className="btn-primary">
+            <button type="submit" id="run-detection-btn" disabled={busy || !file} className="btn-primary">
               <Upload className="h-4 w-4" />
-              {submitting ? 'Validating & Running Detection...' : 'Upload & Run Detection'}
+              {submitting ? 'Checking & Analyzing...' : '3. Upload & Run Detection'}
             </button>
           </div>
         </form>
@@ -150,9 +292,20 @@ export default function UploadPage() {
 
         {validationErrors.length > 0 && (
           <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            <p className="font-semibold mb-1.5">Row validation warnings ({validationErrors.length}):</p>
+            <p className="font-semibold mb-1.5">Skipped invalid rows ({validationErrors.length}):</p>
             <ul className="list-disc pl-5 space-y-1">
               {validationErrors.map((msg, i) => (
+                <li key={i} className="font-mono">{msg}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {validationWarnings.length > 0 && (
+          <div className="mt-4 rounded-lg border border-white/20 bg-white/[0.05] px-4 py-3 text-xs text-zinc-300">
+            <p className="font-semibold mb-1.5 text-white">Notes ({validationWarnings.length}):</p>
+            <ul className="list-disc pl-5 space-y-1">
+              {validationWarnings.map((msg, i) => (
                 <li key={i} className="font-mono">{msg}</li>
               ))}
             </ul>
@@ -163,16 +316,25 @@ export default function UploadPage() {
           <div className="mt-5 rounded-lg border border-white/25 bg-white/[0.06] p-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-semibold text-white">Detection Complete — {result.filename}</p>
+                <p className="font-semibold text-white">
+                  Done — {result.filename} {result.is_sample ? '(Sample)' : ''}
+                </p>
                 <p className="mt-1 text-xs text-zinc-300">
-                  Processed <strong className="text-white">{formatNumber(result.valid_rows)}</strong> valid row(s),
-                  skipped <strong className="text-white">{formatNumber(result.skipped_rows)}</strong>,
-                  flagged <strong className="text-white">{formatNumber(result.anomalies_found)}</strong> anomaly alert(s).
+                  Checked <strong className="text-white">{formatNumber(result.valid_rows)}</strong> valid row(s)
+                  {result.skipped_rows > 0 ? (
+                    <>, skipped <strong className="text-white">{formatNumber(result.skipped_rows)}</strong> invalid</>
+                  ) : null}
+                  , and flagged <strong className="text-white">{formatNumber(result.anomalies_found)}</strong> alert(s).
                 </p>
               </div>
-              <Link to="/alerts" className="btn-primary text-xs">
-                View Alerts
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/alerts" className="btn-primary text-xs">
+                  Review Alerts
+                </Link>
+                <Link to="/dashboard" className="btn-secondary text-xs">
+                  View Dashboard
+                </Link>
+              </div>
             </div>
           </div>
         )}
@@ -188,50 +350,59 @@ export default function UploadPage() {
           </button>
         </div>
 
-        {listError && (
-          <div className="px-5 py-4 text-sm text-red-300" role="alert">{listError}</div>
-        )}
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="border-b border-white/[0.08] bg-black/40">
-              <tr>
-                <th className="table-th">File</th>
-                <th className="table-th">Format</th>
-                <th className="table-th">Valid Rows</th>
-                <th className="table-th">Skipped</th>
-                <th className="table-th">Anomalies</th>
-                <th className="table-th">Uploaded</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.07]">
-              {loadingUploads ? (
+        {listError ? (
+          <div className="px-5 py-6 text-center text-sm text-red-300" role="alert">
+            {listError}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="border-b border-white/[0.08] bg-black/40">
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-400">
-                    Loading uploads...
-                  </td>
+                  <th className="table-th">File</th>
+                  <th className="table-th">Format</th>
+                  <th className="table-th">Valid Rows</th>
+                  <th className="table-th">Skipped</th>
+                  <th className="table-th">Alerts Found</th>
+                  <th className="table-th">Uploaded</th>
                 </tr>
-              ) : uploads.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-400">
-                    No files uploaded yet.
-                  </td>
-                </tr>
-              ) : (
-                uploads.map((u) => (
-                  <tr key={u.id} className="hover:bg-white/[0.04]">
-                    <td className="table-td font-medium text-white">{u.filename}</td>
-                    <td className="table-td font-mono uppercase text-xs text-zinc-300">{u.format}</td>
-                    <td className="table-td font-mono">{formatNumber(u.valid_rows)}</td>
-                    <td className="table-td font-mono">{formatNumber(u.skipped_rows)}</td>
-                    <td className="table-td font-mono text-white">{formatNumber(u.anomalies_found)}</td>
-                    <td className="table-td font-mono text-xs text-zinc-400">{formatDateTime(u.created_at)}</td>
+              </thead>
+              <tbody className="divide-y divide-white/[0.07]">
+                {loadingUploads ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-400">
+                      Loading uploads...
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : uploads.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-400">
+                      No files analyzed yet. Upload a file or click <strong className="text-white">Try Sample Logs</strong> above.
+                    </td>
+                  </tr>
+                ) : (
+                  uploads.map((u) => (
+                    <tr key={u.id} className="hover:bg-white/[0.04]">
+                      <td className="table-td font-medium text-white">
+                        {u.filename}
+                        {u.is_sample && (
+                          <span className="ml-2 rounded border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-zinc-200">
+                            Sample
+                          </span>
+                        )}
+                      </td>
+                      <td className="table-td font-mono uppercase text-xs text-zinc-300">{u.format}</td>
+                      <td className="table-td font-mono">{formatNumber(u.valid_rows)}</td>
+                      <td className="table-td font-mono">{formatNumber(u.skipped_rows)}</td>
+                      <td className="table-td font-mono text-white">{formatNumber(u.anomalies_found)}</td>
+                      <td className="table-td font-mono text-xs text-zinc-400">{formatDateTime(u.created_at)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

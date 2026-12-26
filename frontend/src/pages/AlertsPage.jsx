@@ -53,6 +53,14 @@ export default function AlertsPage() {
     loadAlerts(1);
   }, [loadAlerts]);
 
+  // Smooth debounced search so users don't have to remember to click Apply
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
   const openDetails = async (id) => {
     setDetailLoading(true);
     setActionError('');
@@ -78,7 +86,7 @@ export default function AlertsPage() {
       });
       setSelected(data.alert);
       setActionNote('');
-      addToast(data.message);
+      addToast(`${data.message} View it anytime in History.`);
       loadAlerts(pagination.page);
     } catch (err) {
       setActionError(err?.response?.data?.error || 'Action failed.');
@@ -106,7 +114,7 @@ export default function AlertsPage() {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Filter by source IP..."
+              placeholder="Search IP, protocol, or reason..."
               className="input pl-9"
             />
           </div>
@@ -134,7 +142,6 @@ export default function AlertsPage() {
             <option value="Resolved">Resolved</option>
             <option value="False Positive">False Positive</option>
           </select>
-          <button type="submit" className="btn-primary text-xs">Apply</button>
           {hasFilters && (
             <button
               type="button"
@@ -156,86 +163,100 @@ export default function AlertsPage() {
         </form>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
-          {error}
+      {error ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
+          <span>{error}</span>
+          <button type="button" onClick={() => loadAlerts(pagination.page)} className="btn-secondary min-h-[32px] px-3 py-1 text-xs">
+            Retry
+          </button>
         </div>
-      )}
-
-      {/* Alerts Table */}
-      <div className="panel overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="border-b border-white/[0.08] bg-black/40">
-              <tr>
-                <th className="table-th">Time</th>
-                <th className="table-th">Source IP</th>
-                <th className="table-th">Severity</th>
-                <th className="table-th">Score</th>
-                <th className="table-th">Status</th>
-                <th className="table-th text-right">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.07]">
-              {loading ? (
+      ) : (
+        /* Alerts Table */
+        <div className="panel overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="border-b border-white/[0.08] bg-black/40">
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-zinc-400">
-                    Loading alerts...
-                  </td>
+                  <th className="table-th">Time</th>
+                  <th className="table-th">Source IP</th>
+                  <th className="table-th">Severity</th>
+                  <th className="table-th">Score</th>
+                  <th className="table-th">Status</th>
+                  <th className="table-th text-right">Action</th>
                 </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center">
-                    <p className="text-sm font-medium text-zinc-100">
-                      {hasFilters ? 'No alerts match the current filters.' : 'No alerts yet.'}
-                    </p>
-                    {!hasFilters && (
-                      <Link to="/upload" className="btn-primary mt-4 text-xs">
-                        Upload Logs to Detect Anomalies
-                      </Link>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                items.map((al) => (
-                  <tr key={al.id} className="hover:bg-white/[0.04]">
-                    <td className="table-td font-mono text-xs text-zinc-300">{formatDateTime(al.timestamp)}</td>
-                    <td className="table-td font-mono text-white">{al.source_ip}</td>
-                    <td className="table-td"><SeverityBadge level={al.severity} /></td>
-                    <td className="table-td font-mono text-zinc-200">{al.anomaly_score}</td>
-                    <td className="table-td"><StatusBadge status={al.status} /></td>
-                    <td className="table-td text-right">
-                      <button
-                        type="button"
-                        onClick={() => openDetails(al.id)}
-                        disabled={detailLoading}
-                        className="btn-secondary min-h-[32px] px-3 py-1 text-xs"
-                      >
-                        Details
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-white/[0.07]">
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-sm text-zinc-400">
+                      Loading alerts...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : items.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-12 text-center">
+                      <p className="text-sm font-medium text-zinc-100">
+                        {hasFilters ? 'No alerts match your filters.' : 'No alerts yet.'}
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-400">
+                        {hasFilters
+                          ? 'Try clearing filters or searching a different IP address.'
+                          : 'Upload a log file or try the sample file to detect unusual activity.'}
+                      </p>
+                      {!hasFilters && (
+                        <Link to="/upload" className="btn-primary mt-4 text-xs">
+                          Go to Upload &amp; Detect
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  items.map((al) => (
+                    <tr key={al.id} className="hover:bg-white/[0.04]">
+                      <td className="table-td font-mono text-xs text-zinc-300">{formatDateTime(al.timestamp)}</td>
+                      <td className="table-td font-mono text-white">{al.source_ip}</td>
+                      <td className="table-td"><SeverityBadge level={al.severity} /></td>
+                      <td className="table-td font-mono text-zinc-200">{al.anomaly_score}</td>
+                      <td className="table-td"><StatusBadge status={al.status} /></td>
+                      <td className="table-td text-right">
+                        <button
+                          type="button"
+                          onClick={() => openDetails(al.id)}
+                          disabled={detailLoading}
+                          className="btn-secondary min-h-[32px] px-3 py-1 text-xs"
+                        >
+                          Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-        <Pagination
-          page={pagination.page}
-          pages={pagination.pages}
-          total={pagination.total}
-          perPage={pagination.per_page}
-          onPageChange={(p) => loadAlerts(p)}
-        />
-      </div>
+          <Pagination
+            page={pagination.page}
+            pages={pagination.pages}
+            total={pagination.total}
+            perPage={pagination.per_page}
+            onPageChange={(p) => loadAlerts(p)}
+          />
+        </div>
+      )}
 
       {/* Alert Detail Modal */}
       <Modal
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={() => {
+          if (!actionBusy) setSelected(null);
+        }}
         title={selected ? `Alert ${shortId(selected.id)} — ${selected.source_ip}` : ''}
-        subtitle={selected ? `${formatDateTime(selected.timestamp)} · Score ${selected.anomaly_score}` : ''}
+        subtitle={
+          selected
+            ? `${formatDateTime(selected.timestamp)} · ${selected.protocol || 'TCP'} port ${selected.dest_port ?? '—'}`
+            : ''
+        }
       >
         {selected && (
           <div className="space-y-5">
@@ -251,20 +272,20 @@ export default function AlertsPage() {
 
             <div>
               <h3 className="text-xs font-medium text-zinc-400 mb-2">
-                Observed Values vs. Normal Baseline (from this upload)
+                How this event compares with normal traffic from the same file
               </h3>
               <FeatureContributions items={selected.feature_comparisons} />
             </div>
 
             <div className="border-t border-white/[0.08] pt-4 space-y-3">
               <div>
-                <label htmlFor="action-note" className="field-label">Optional Note (recorded in History)</label>
+                <label htmlFor="action-note" className="field-label">Optional Note (saved in History)</label>
                 <input
                   id="action-note"
                   type="text"
                   value={actionNote}
                   onChange={(e) => setActionNote(e.target.value)}
-                  placeholder="Add context for this action..."
+                  placeholder="Example: Checked with IT team — confirmed suspicious"
                   className="input text-xs"
                 />
               </div>
@@ -276,7 +297,7 @@ export default function AlertsPage() {
               )}
 
               <p className="text-xs text-zinc-400">
-                Block IP is <strong className="text-white">simulated only</strong> — no real firewall or network rules are modified.
+                Choose what to do with this alert. <strong className="text-white">Block IP (Simulated)</strong> only records a demo block — it never modifies real firewall rules.
               </p>
 
               <div className="flex flex-wrap gap-2.5">
@@ -286,7 +307,7 @@ export default function AlertsPage() {
                   onClick={() => runAction('block_ip_simulated')}
                   className="btn-danger text-xs"
                 >
-                  {actionBusy === 'block_ip_simulated' ? 'Blocking...' : 'Block IP (Simulated)'}
+                  {actionBusy === 'block_ip_simulated' ? 'Saving...' : 'Block IP (Simulated)'}
                 </button>
                 <button
                   type="button"
