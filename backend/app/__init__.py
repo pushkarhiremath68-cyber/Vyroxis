@@ -86,11 +86,13 @@ def create_app(config_override: dict | None = None) -> Flask:
             candidate = dist / path
             if path and candidate.exists() and candidate.is_file():
                 return send_from_directory(str(dist), path)
+            index_file = dist / "index.html"
             if path and Path(path).suffix.lower() in _STATIC_EXTS:
                 return jsonify({"error": "File not found"}), 404
-            index_file = dist / "index.html"
             if index_file.exists():
                 return send_from_directory(str(dist), "index.html")
+        if path and Path(path).suffix.lower() in _STATIC_EXTS:
+            return jsonify({"error": "File not found"}), 404
         return jsonify({"service": "Vyroxis API", "status": "running"}), 200
 
     return app
