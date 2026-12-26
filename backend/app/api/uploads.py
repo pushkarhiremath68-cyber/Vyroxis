@@ -24,7 +24,27 @@ def _parse_contamination(raw_value: object) -> float:
     return contamination
 
 
-def _process_and_persist(uid: str, filename: str, content: bytes, contamination: float, is_sample: bool = False):
+def _parse_bool(raw_value: object, default: bool = True) -> bool:
+    if raw_value is None or str(raw_value).strip() == "":
+        return default
+    if isinstance(raw_value, bool):
+        return raw_value
+    val = str(raw_value).strip().lower()
+    if val in ("true", "1", "yes", "on"):
+        return True
+    if val in ("false", "0", "no", "off"):
+        return False
+    raise ValueError("auto_triage must be true or false.")
+
+
+def _process_and_persist(
+    uid: str,
+    filename: str,
+    content: bytes,
+    contamination: float,
+    is_sample: bool = False,
+    auto_triage: bool = True,
+):
     clean_name = safe_filename(filename)
     try:
         valid_rows, messages, fmt = parse_uploaded_logs(clean_name, content)
@@ -86,10 +106,39 @@ def _process_and_persist(uid: str, filename: str, content: bytes, contamination:
         ))
 
     alert_count = 0
+    auto_blocked = 0
+    auto_resolved = 0
+    needs_review = 0
+
     for al in alert_candidates:
         ev_idx = al["event_index"]
         al_ref = db.collection("alerts").document()
         alert_count += 1
+
+        decision = al.get("triage_decision", "needs_review")
+        status = "Open"
+        is_auto_triaged = False
+        history_action = None
+        history_label = None
+        is_simulated = False
+
+        if auto_triage and decision == "auto_block_simulated":
+            status = "Auto-Blocked (Simulated)"
+            is_auto_triaged = True
+            auto_blocked += 1
+            history_action = "auto_block_ip_simulated"
+            history_label = "Auto-Blocked (Simulated)"
+            is_simulated = True
+        elif auto_triage and decision == "auto_resolve":
+            status = "Auto-Resolved"
+            is_auto_triaged = True
+            auto_resolved += 1
+            history_action = "auto_resolve"
+            history_label = "Auto-Resolved"
+            is_simulated = False
+        else:
+            needs_review += 1
+
         operations.append((
             al_ref,
             {
@@ -103,8 +152,15 @@ def _process_and_persist(uid: str, filename: str, content: bytes, contamination:
                 "dest_port": al["dest_port"],
                 "protocol": al["protocol"],
                 "severity": al["severity"],
+                "category": al.get("category", "Unusual Traffic Pattern"),
                 "anomaly_score": al["anomaly_score"],
-                "status": "Open",
+                "status": status,
+                "is_auto_triaged": is_auto_triaged,
+                "triage_decision": decision,
+                "triage_confidence": al.get("triage_confidence", "Low"),
+                "triage_reason": al.get("triage_reason", ""),
+                "recommended_action": al.get("recommended_action", "resolve"),
+                "recommended_label": al.get("recommended_label", "Review Traffic"),
                 "explanation": al["explanation"],
                 "feature_comparisons": al["feature_comparisons"],
                 "event_values": al["event_values"],
@@ -114,6 +170,32 @@ def _process_and_persist(uid: str, filename: str, content: bytes, contamination:
             False,
         ))
 
+        if history_action is not None:
+            hist_ref = db.collection("action_history").document()
+            operations.append((
+                hist_ref,
+                {
+                    "ownerId": uid,
+                    "seq": seq + ev_idx,
+                    "alert_id": al_ref.id,
+                    "source_ip": al["source_ip"],
+                    "severity": al["severity"],
+                    "action": history_action,
+                    "action_label": history_label,
+                    "is_auto": True,
+                    "is_simulated": is_simulated,
+                    "new_status": status,
+                    "note": (
+                        f"[Auto] {al.get('category', 'Alert')}: {al.get('triage_reason', '')}"
+                        + (" (Simulated only — no real firewall rules changed.)" if is_simulated else "")
+                    ),
+                    "actor_email": "auto-triage@vyroxis.local",
+                    "actor_name": "Vyroxis Auto-Triage",
+                    "created_at": now,
+                },
+                False,
+            ))
+
     skipped_count = len(row_errors)
     upload_doc = {
         "ownerId": uid,
@@ -121,22 +203,35 @@ def _process_and_persist(uid: str, filename: str, content: bytes, contamination:
         "filename": clean_name,
         "format": fmt,
         "is_sample": is_sample,
+        "auto_triage": auto_triage,
         "contamination": round(contamination, 2),
         "total_rows": len(valid_rows) + skipped_count,
         "valid_rows": len(valid_rows),
         "skipped_rows": skipped_count,
         "anomalies_found": alert_count,
+        "auto_blocked": auto_blocked,
+        "auto_resolved": auto_resolved,
+        "needs_review": needs_review,
         "created_at": now,
     }
     operations.append((upload_ref, upload_doc, False))
 
     commit_writes_atomic(db, operations)
 
+    if auto_triage and (auto_blocked > 0 or auto_resolved > 0):
+        message = (
+            f"Checked {len(valid_rows)} events: {alert_count} alert(s) found — "
+            f"{auto_blocked + auto_resolved} auto-handled ({auto_blocked} simulated block, {auto_resolved} resolved), "
+            f"{needs_review} need review."
+        )
+    else:
+        message = f"Analyzed {len(valid_rows)} events and flagged {alert_count} unusual alert(s)."
+
     return jsonify({
         "upload": {**upload_doc, "id": upload_id},
         "validation_errors": messages,
         "validation_warnings": row_warnings,
-        "message": f"Analyzed {len(valid_rows)} events and flagged {alert_count} unusual alert(s).",
+        "message": message,
     }), 201
 
 
@@ -183,6 +278,7 @@ def analyze_sample():
         return jsonify({"error": "Invalid JSON body."}), 400
     try:
         contamination = _parse_contamination(data.get("contamination", 0.16))
+        auto_triage = _parse_bool(data.get("auto_triage", True), default=True)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -192,6 +288,7 @@ def analyze_sample():
         content=sample_csv_text().encode("utf-8"),
         contamination=contamination,
         is_sample=True,
+        auto_triage=auto_triage,
     )
 
 
@@ -209,8 +306,16 @@ def upload_and_detect():
 
     try:
         contamination = _parse_contamination(request.form.get("contamination", "0.10"))
+        auto_triage = _parse_bool(request.form.get("auto_triage", "true"), default=True)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
     content = file.read()
-    return _process_and_persist(uid=uid, filename=filename, content=content, contamination=contamination, is_sample=False)
+    return _process_and_persist(
+        uid=uid,
+        filename=filename,
+        content=content,
+        contamination=contamination,
+        is_sample=False,
+        auto_triage=auto_triage,
+    )

@@ -39,8 +39,10 @@ export function statusBadgeClass(status) {
   switch (status) {
     case 'Open':
     case 'Blocked (Simulated)':
+    case 'Auto-Blocked (Simulated)':
       return 'bg-white/10 text-white border-white/30';
     case 'Resolved':
+    case 'Auto-Resolved':
     case 'False Positive':
     default:
       return 'bg-zinc-500/15 text-zinc-300 border-zinc-600/60';

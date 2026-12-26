@@ -138,6 +138,8 @@ export default function AlertsPage() {
           >
             <option value="All">All Statuses</option>
             <option value="Open">Open</option>
+            <option value="Auto-Blocked (Simulated)">Auto-Blocked (Simulated)</option>
+            <option value="Auto-Resolved">Auto-Resolved</option>
             <option value="Blocked (Simulated)">Blocked (Simulated)</option>
             <option value="Resolved">Resolved</option>
             <option value="False Positive">False Positive</option>
@@ -178,7 +180,7 @@ export default function AlertsPage() {
               <thead className="border-b border-white/[0.08] bg-black/40">
                 <tr>
                   <th className="table-th">Time</th>
-                  <th className="table-th">Source IP</th>
+                  <th className="table-th">Source IP &amp; Type</th>
                   <th className="table-th">Severity</th>
                   <th className="table-th">Score</th>
                   <th className="table-th">Status</th>
@@ -214,7 +216,12 @@ export default function AlertsPage() {
                   items.map((al) => (
                     <tr key={al.id} className="hover:bg-white/[0.04]">
                       <td className="table-td font-mono text-xs text-zinc-300">{formatDateTime(al.timestamp)}</td>
-                      <td className="table-td font-mono text-white">{al.source_ip}</td>
+                      <td className="table-td">
+                        <div className="font-mono text-white">{al.source_ip}</div>
+                        {al.category && (
+                          <div className="mt-0.5 text-[11px] text-zinc-400">{al.category}</div>
+                        )}
+                      </td>
                       <td className="table-td"><SeverityBadge level={al.severity} /></td>
                       <td className="table-td font-mono text-zinc-200">{al.anomaly_score}</td>
                       <td className="table-td"><StatusBadge status={al.status} /></td>
@@ -263,7 +270,27 @@ export default function AlertsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <SeverityBadge level={selected.severity} />
               <StatusBadge status={selected.status} />
+              {selected.category && (
+                <span className="inline-flex items-center rounded border border-white/20 bg-white/[0.06] px-2 py-0.5 text-xs font-medium text-zinc-200">
+                  {selected.category}
+                </span>
+              )}
+              {selected.triage_confidence && (
+                <span className="inline-flex items-center rounded border border-white/[0.12] bg-black/40 px-2 py-0.5 text-[11px] text-zinc-300">
+                  Confidence: {selected.triage_confidence}
+                </span>
+              )}
             </div>
+
+            {selected.triage_reason && (
+              <div className="rounded-lg border border-white/[0.16] bg-white/[0.04] p-4">
+                <p className="text-xs font-medium text-white mb-1">
+                  {selected.is_auto_triaged ? 'Smart Auto-Triage Decision' : 'Smart Triage Recommendation'}
+                  {selected.recommended_label ? ` — ${selected.recommended_label}` : ''}
+                </p>
+                <p className="text-sm leading-relaxed text-zinc-200">{selected.triage_reason}</p>
+              </div>
+            )}
 
             <div className="rounded-lg border border-white/[0.10] bg-black/50 p-4">
               <p className="text-xs font-medium text-white mb-1">Why it was flagged</p>
@@ -285,7 +312,7 @@ export default function AlertsPage() {
                   type="text"
                   value={actionNote}
                   onChange={(e) => setActionNote(e.target.value)}
-                  placeholder="Example: Checked with IT team — confirmed suspicious"
+                  placeholder="Example: Verified backup server — mark false positive"
                   className="input text-xs"
                 />
               </div>
@@ -297,7 +324,10 @@ export default function AlertsPage() {
               )}
 
               <p className="text-xs text-zinc-400">
-                Choose what to do with this alert. <strong className="text-white">Block IP (Simulated)</strong> only records a demo block — it never modifies real firewall rules.
+                {selected.is_auto_triaged
+                  ? 'You can override the automatic decision anytime below. '
+                  : 'Choose what to do with this alert. '}
+                <strong className="text-white">Block IP (Simulated)</strong> only records a demo block — it never modifies real firewall rules.
               </p>
 
               <div className="flex flex-wrap gap-2.5">
@@ -325,6 +355,16 @@ export default function AlertsPage() {
                 >
                   {actionBusy === 'false_positive' ? 'Saving...' : 'False positive'}
                 </button>
+                {selected.status !== 'Open' && (
+                  <button
+                    type="button"
+                    disabled={Boolean(actionBusy)}
+                    onClick={() => runAction('reopen')}
+                    className="btn-secondary text-xs"
+                  >
+                    {actionBusy === 'reopen' ? 'Saving...' : 'Reopen'}
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -4,6 +4,7 @@ import math
 import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
+from app.services.triage import classify_and_triage
 
 MIN_ROWS_FOR_DETECTION = 10
 COMMON_PORTS = {80, 443, 53, 22, 25, 123, 5432, 3306, 8080, 587}
@@ -221,6 +222,9 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
                     f"(largest difference: {top_f['label']} {_fmt_num(top_f['observed'])} vs normal avg {_fmt_num(top_f['normal_mean'])})."
                 )
 
+            triage = classify_and_triage(row, enriched[idx], severity)
+            event_record["severity"] = triage["severity"]
+
             alerts.append({
                 "event_index": idx,
                 "timestamp": row["timestamp"],
@@ -228,7 +232,13 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
                 "dest_ip": row["dest_ip"],
                 "dest_port": row["dest_port"],
                 "protocol": row["protocol"],
-                "severity": severity,
+                "severity": triage["severity"],
+                "category": triage["category"],
+                "triage_decision": triage["triage_decision"],
+                "triage_confidence": triage["triage_confidence"],
+                "triage_reason": triage["triage_reason"],
+                "recommended_action": triage["recommended_action"],
+                "recommended_label": triage["recommended_label"],
                 "anomaly_score": score,
                 "status": "Open",
                 "explanation": explanation,

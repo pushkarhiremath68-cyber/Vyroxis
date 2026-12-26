@@ -24,6 +24,11 @@ _ACTION_MAP = {
         "label": "False positive",
         "default_note": "Alert dismissed as a false positive.",
     },
+    "reopen": {
+        "status": "Open",
+        "label": "Reopen",
+        "default_note": "Alert reopened for manual review.",
+    },
 }
 
 _SEV_RANK = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
@@ -56,6 +61,8 @@ def list_alerts():
                 str(a.get("source_ip", "")),
                 str(a.get("dest_ip", "")),
                 str(a.get("protocol", "")),
+                str(a.get("category", "")),
+                str(a.get("triage_reason", "")),
                 str(a.get("explanation", "")),
             ]).lower()
             if search not in haystack:

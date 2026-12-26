@@ -214,30 +214,36 @@ def test_full_flow_sample_endpoint_explanations_filters_and_isolation(env):
     headers_a = {"Authorization": "Bearer valid-token-user-a"}
     headers_b = {"Authorization": "Bearer valid-token-user-b"}
 
-    # Explicit 1-click sample analysis endpoint
-    resp = client.post("/api/uploads/sample", headers=headers_a, json={"contamination": 0.16})
+    # Explicit 1-click sample analysis endpoint with auto_triage OFF (manual mode check)
+    resp = client.post("/api/uploads/sample", headers=headers_a, json={"contamination": 0.16, "auto_triage": False})
     assert resp.status_code == 201, resp.get_json()
     up = resp.get_json()["upload"]
     assert up["is_sample"] is True
+    assert up["auto_triage"] is False
     assert up["valid_rows"] == 25
     assert up["anomalies_found"] >= 2
+    assert up["auto_blocked"] == 0 and up["auto_resolved"] == 0
 
     alerts_data = client.get("/api/alerts", headers=headers_a).get_json()
     all_alerts = alerts_data["items"]
     assert len(all_alerts) == up["anomalies_found"]
+    assert all(a["status"] == "Open" for a in all_alerts)
 
     # Ensure no absurd z_score=1000.0 spikes and plain-English impact exists
     for al in all_alerts:
         assert "e+" not in al["explanation"]
+        assert al["category"]
         for fc in al["feature_comparisons"]:
             assert fc["impact"] in {"Unusual port", "Much higher", "Higher", "Much lower", "Lower", "Different", "Normal"}
             if fc["z_score"] is not None:
                 assert abs(fc["z_score"]) < 1000.0 or fc["feature"] != "is_unusual_port"
 
-    # SSH brute force alert should highlight failed attempts in its explanation
+    # SSH brute force alert should highlight failed attempts AND have Critical severity (not Low)
     ssh_alerts = [a for a in all_alerts if a["source_ip"] == "198.51.100.47"]
-    if ssh_alerts:
-        assert "failed attempts" in ssh_alerts[0]["explanation"].lower()
+    assert len(ssh_alerts) == 1
+    assert "failed attempts" in ssh_alerts[0]["explanation"].lower()
+    assert ssh_alerts[0]["severity"] == "Critical"
+    assert ssh_alerts[0]["category"] == "Brute Force Attack"
 
     first_id = all_alerts[0]["id"]
     # Non-dict JSON body rejected cleanly
@@ -262,6 +268,73 @@ def test_full_flow_sample_endpoint_explanations_filters_and_isolation(env):
     hist_search = client.get("/api/history?search=backup", headers=headers_a).get_json()
     assert len(hist_search["items"]) == 1
     assert hist_search["items"][0]["action"] == "false_positive"
+
+
+def test_smart_auto_triage_rules_and_overrides(env):
+    from app.services.triage import classify_and_triage
+
+    client, _ = env
+    headers = {"Authorization": "Bearer valid-token-user-a"}
+
+    # Invalid boolean rejected cleanly
+    bad = client.post("/api/uploads/sample", headers=headers, json={"auto_triage": "maybe"})
+    assert bad.status_code == 400
+
+    # Default auto_triage=True on sample logs
+    resp = client.post("/api/uploads/sample", headers=headers, json={"contamination": 0.16})
+    assert resp.status_code == 201, resp.get_json()
+    up = resp.get_json()["upload"]
+    assert up["auto_triage"] is True
+    assert up["anomalies_found"] == 4
+    assert up["auto_blocked"] == 3
+    assert up["auto_resolved"] == 0
+    assert up["needs_review"] == 1
+
+    # Dashboard open_alerts only counts items still awaiting review
+    summary = client.get("/api/dashboard/summary", headers=headers).get_json()
+    assert summary["anomalies"] == 4
+    assert summary["open_alerts"] == 1
+
+    alerts = client.get("/api/alerts", headers=headers).get_json()["items"]
+    by_ip = {a["source_ip"]: a for a in alerts}
+    assert by_ip["198.51.100.47"]["status"] == "Auto-Blocked (Simulated)"
+    assert by_ip["203.0.113.99"]["status"] == "Auto-Blocked (Simulated)"
+    assert by_ip["198.51.100.88"]["status"] == "Auto-Blocked (Simulated)"
+    assert by_ip["10.0.2.21"]["status"] == "Open"
+    assert by_ip["10.0.2.21"]["category"] == "Large Outbound Transfer"
+
+    # Search by attack category works
+    bf = client.get("/api/alerts?search=brute+force", headers=headers).get_json()["items"]
+    assert len(bf) == 1 and bf[0]["source_ip"] == "198.51.100.47"
+
+    # Auto history entries recorded atomically
+    auto_hist = client.get("/api/history?action=auto_block_ip_simulated", headers=headers).get_json()["items"]
+    assert len(auto_hist) == 3
+    assert all(h["is_auto"] is True and h["is_simulated"] is True for h in auto_hist)
+
+    # Operator can reopen an auto-blocked alert in 1 click
+    ssh_id = by_ip["198.51.100.47"]["id"]
+    reopen_resp = client.post(f"/api/alerts/{ssh_id}/actions", headers=headers, json={"action": "reopen", "note": "Double check"})
+    assert reopen_resp.status_code == 201
+    assert reopen_resp.get_json()["alert"]["status"] == "Open"
+    assert client.get("/api/dashboard/summary", headers=headers).get_json()["open_alerts"] == 2
+
+    # Internal host safety: never blindly auto-block internal LAN host
+    internal_bf = classify_and_triage(
+        {"source_ip": "10.0.1.50", "dest_ip": "10.0.1.5", "protocol": "SSH", "dest_port": 22},
+        {"packet_count": 300, "bytes_transferred": 50000, "packets_per_sec": 300, "failed_attempts": 40},
+        "Medium",
+    )
+    assert internal_bf["triage_decision"] == "needs_review"
+    assert internal_bf["severity"] == "Critical"
+
+    # Low-risk spike on common port auto-resolves
+    minor_spike = classify_and_triage(
+        {"source_ip": "10.0.1.19", "dest_ip": "142.250.190.78", "protocol": "HTTPS", "dest_port": 443},
+        {"packet_count": 48, "bytes_transferred": 38000, "packets_per_sec": 95, "failed_attempts": 0},
+        "Low",
+    )
+    assert minor_spike["triage_decision"] == "auto_resolve"
 
 
 def test_dashboard_48h_grouping_and_partial_json_upload(env):

@@ -41,7 +41,7 @@ export default function DashboardPage() {
     setRunningSample(true);
     setError('');
     try {
-      const { data } = await api.post('/uploads/sample', { contamination: 0.16 });
+      const { data } = await api.post('/uploads/sample', { contamination: 0.16, auto_triage: true });
       addToast(data.message);
       await loadData();
     } catch (err) {
@@ -164,13 +164,13 @@ export default function DashboardPage() {
               </div>
               <div className="rounded-lg border border-white/[0.08] bg-black/40 p-3.5">
                 <p className="font-mono text-[11px] text-zinc-400">STEP 2</p>
-                <p className="mt-1 text-xs font-medium text-white">Review flagged alerts</p>
-                <p className="mt-1 text-[11px] text-zinc-400">See in plain English why each row looked unusual.</p>
+                <p className="mt-1 text-xs font-medium text-white">Auto-Triage sorts threats</p>
+                <p className="mt-1 text-[11px] text-zinc-400">Clear attacks are auto-blocked (simulated); low-risk spikes are auto-resolved.</p>
               </div>
               <div className="rounded-lg border border-white/[0.08] bg-black/40 p-3.5">
                 <p className="font-mono text-[11px] text-zinc-400">STEP 3</p>
-                <p className="mt-1 text-xs font-medium text-white">Pick an action</p>
-                <p className="mt-1 text-[11px] text-zinc-400">Block (simulated), Resolve, or mark False positive.</p>
+                <p className="mt-1 text-xs font-medium text-white">Review doubtful alerts</p>
+                <p className="mt-1 text-[11px] text-zinc-400">Check only uncertain cases and undo any auto-decision in 1 click.</p>
               </div>
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

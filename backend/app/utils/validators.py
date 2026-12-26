@@ -12,9 +12,16 @@ from typing import Any
 
 MAX_ROWS = 5000
 VALID_PROTOCOLS = {"TCP", "UDP", "HTTP", "HTTPS", "SSH", "DNS", "ICMP", "TLS", "FTP", "SMTP"}
-VALID_ALERT_ACTIONS = {"block_ip_simulated", "resolve", "false_positive"}
+VALID_ALERT_ACTIONS = {"block_ip_simulated", "resolve", "false_positive", "reopen"}
 VALID_SEVERITIES = {"Critical", "High", "Medium", "Low"}
-VALID_STATUSES = {"Open", "Blocked (Simulated)", "Resolved", "False Positive"}
+VALID_STATUSES = {
+    "Open",
+    "Blocked (Simulated)",
+    "Auto-Blocked (Simulated)",
+    "Resolved",
+    "Auto-Resolved",
+    "False Positive",
+}
 
 REQUIRED_COLUMNS = {"timestamp", "source_ip"}
 NUMERIC_DEFAULTS = {

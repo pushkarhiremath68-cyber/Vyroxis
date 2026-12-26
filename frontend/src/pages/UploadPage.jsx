@@ -25,6 +25,7 @@ export default function UploadPage() {
   const [file, setFile] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [contamination, setContamination] = useState('0.10');
+  const [autoTriage, setAutoTriage] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [runningSample, setRunningSample] = useState(false);
   const [error, setError] = useState('');
@@ -96,6 +97,7 @@ export default function UploadPage() {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('contamination', String(Number.isFinite(parsedNum) ? parsedNum : 0.10));
+    formData.append('auto_triage', String(autoTriage));
 
     setSubmitting(true);
     try {
@@ -126,7 +128,10 @@ export default function UploadPage() {
     setRunningSample(true);
     try {
       const safeSens = Number.isFinite(parsedNum) ? Math.min(0.4, Math.max(0.01, parsedNum)) : 0.16;
-      const { data } = await api.post('/uploads/sample', { contamination: safeSens });
+      const { data } = await api.post('/uploads/sample', {
+        contamination: safeSens,
+        auto_triage: autoTriage,
+      });
       setResult(data.upload);
       addToast(data.message);
       loadUploads();
@@ -266,6 +271,47 @@ export default function UploadPage() {
             </p>
           </div>
 
+          {/* Smart Auto-Triage ON/OFF Toggle */}
+          <div className="rounded-lg border border-white/[0.12] bg-black/35 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-white">3. Smart Auto-Triage</p>
+                <p className="mt-1 text-xs text-zinc-400">
+                  {autoTriage
+                    ? 'ON — Clear attacks are auto-blocked (simulated), minor spikes are auto-resolved, and doubtful events stay Open for review.'
+                    : 'OFF — All flagged alerts stay Open so you can review and decide every alert manually.'}
+                </p>
+              </div>
+              <div className="inline-flex rounded-md border border-white/[0.16] bg-black/50 p-0.5" role="group" aria-label="Smart Auto-Triage toggle">
+                <button
+                  type="button"
+                  id="auto-triage-on-btn"
+                  onClick={() => setAutoTriage(true)}
+                  disabled={busy}
+                  className={`rounded px-3 py-1 text-xs font-medium transition-colors ${
+                    autoTriage ? 'bg-white text-zinc-950 font-semibold' : 'text-zinc-300 hover:text-white'
+                  }`}
+                >
+                  ON
+                </button>
+                <button
+                  type="button"
+                  id="auto-triage-off-btn"
+                  onClick={() => setAutoTriage(false)}
+                  disabled={busy}
+                  className={`rounded px-3 py-1 text-xs font-medium transition-colors ${
+                    !autoTriage ? 'bg-white text-zinc-950 font-semibold' : 'text-zinc-300 hover:text-white'
+                  }`}
+                >
+                  OFF
+                </button>
+              </div>
+            </div>
+            <p className="mt-2 text-[11px] text-zinc-500">
+              No AI can guarantee 100% accuracy — ambiguous cases stay Open, blocks are simulated only, and any auto-decision can be undone in 1 click.
+            </p>
+          </div>
+
           <details className="rounded-lg border border-white/[0.08] bg-black/30 px-4 py-2.5 text-xs text-zinc-400">
             <summary className="cursor-pointer font-medium text-zinc-200 hover:text-white">
               Which columns should my file have?
@@ -279,7 +325,7 @@ export default function UploadPage() {
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" id="run-detection-btn" disabled={busy || !file} className="btn-primary">
               <Upload className="h-4 w-4" />
-              {submitting ? 'Checking & Analyzing...' : '3. Upload & Run Detection'}
+              {submitting ? 'Checking & Analyzing...' : 'Upload & Run Detection'}
             </button>
           </div>
         </form>
@@ -326,10 +372,20 @@ export default function UploadPage() {
                   ) : null}
                   , and flagged <strong className="text-white">{formatNumber(result.anomalies_found)}</strong> alert(s).
                 </p>
+                {result.auto_triage && (
+                  <p className="mt-1 text-xs text-zinc-300">
+                    Auto-Triage: <strong className="text-white">{formatNumber(result.auto_blocked || 0)}</strong> auto-blocked (simulated),{' '}
+                    <strong className="text-white">{formatNumber(result.auto_resolved || 0)}</strong> auto-resolved,{' '}
+                    <strong className="text-white">{formatNumber(result.needs_review ?? result.anomalies_found)}</strong> need review.
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link to="/alerts" className="btn-primary text-xs">
                   Review Alerts
+                </Link>
+                <Link to="/history" className="btn-secondary text-xs">
+                  View History
                 </Link>
                 <Link to="/dashboard" className="btn-secondary text-xs">
                   View Dashboard

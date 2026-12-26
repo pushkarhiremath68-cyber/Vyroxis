@@ -69,9 +69,12 @@ export default function HistoryPage() {
           aria-label="Filter by action"
         >
           <option value="All">All Actions</option>
+          <option value="auto_block_ip_simulated">Auto-Blocked (Simulated)</option>
+          <option value="auto_resolve">Auto-Resolved</option>
           <option value="block_ip_simulated">Blocked (Simulated)</option>
           <option value="resolve">Resolved</option>
           <option value="false_positive">False Positive</option>
+          <option value="reopen">Reopened</option>
         </select>
         {hasFilters && (
           <button
@@ -126,7 +129,7 @@ export default function HistoryPage() {
                     <td colSpan={7} className="px-4 py-12 text-center text-sm text-zinc-400">
                       {hasFilters
                         ? 'No history entries match your filters.'
-                        : 'No actions taken yet. Open any alert and choose Block IP (Simulated), Resolve, or False positive.'}
+                        : 'No actions taken yet. Run a file with Auto-Triage ON or review an alert manually.'}
                     </td>
                   </tr>
                 ) : (
@@ -138,7 +141,16 @@ export default function HistoryPage() {
                       <td className="table-td"><SeverityBadge level={h.severity} /></td>
                       <td className="table-td"><StatusBadge status={h.new_status} /></td>
                       <td className="table-td whitespace-normal max-w-sm break-words text-xs text-zinc-300">{h.note}</td>
-                      <td className="table-td text-xs text-zinc-300">{h.actor_name || h.actor_email || '—'}</td>
+                      <td className="table-td text-xs text-zinc-300">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{h.actor_name || h.actor_email || '—'}</span>
+                          {h.is_auto && (
+                            <span className="rounded border border-white/25 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                              Auto
+                            </span>
+                          )}
+                        </span>
+                      </td>
                     </tr>
                   ))
                 )}
