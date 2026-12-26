@@ -1,15 +1,21 @@
 import React, { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ExternalLink, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+
+const ALLOWED_DESTINATIONS = new Set(['/dashboard', '/upload', '/alerts', '/history']);
 
 export default function LoginPage() {
   const { isAuthenticated, signInWithGoogle, authError, needsStandaloneLink, standaloneUrl } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [submitting, setSubmitting] = useState(false);
 
+  const requestedFrom = location.state?.from;
+  const destination = ALLOWED_DESTINATIONS.has(requestedFrom) ? requestedFrom : '/dashboard';
+
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={destination} replace />;
   }
 
   const handleSignIn = async () => {
@@ -17,7 +23,7 @@ export default function LoginPage() {
     try {
       const user = await signInWithGoogle();
       if (user) {
-        navigate('/dashboard', { replace: true });
+        navigate(destination, { replace: true });
       }
     } catch {
       // Displayed via authError banner
