@@ -280,6 +280,11 @@ export default function AlertsPage() {
                   Confidence: {selected.triage_confidence}
                 </span>
               )}
+              {selected.detection_source && (
+                <span className="inline-flex items-center rounded border border-white/[0.12] bg-black/40 px-2 py-0.5 text-[11px] text-zinc-300">
+                  Detected by: {selected.detection_source}
+                </span>
+              )}
             </div>
 
             {selected.triage_reason && (

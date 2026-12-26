@@ -6,11 +6,11 @@ A simplified, full-stack anomaly detection tool built with React, Tailwind CSS, 
 
 1. **Login:** Google Sign-In via Firebase Authentication (no custom passwords or hardcoded credentials).
 2. **Data Input:** Upload `.csv` or `.json` network log files (max 5 MB, 10–5,000 rows) with strict validation, row-level errors, and downloadable sample CSV/JSON files.
-3. **Detection:** Fits `StandardScaler` + `IsolationForest` directly on each uploaded dataset (no pre-trained synthetic model, no random/fake data).
-4. **Dashboard:** `Total Events`, `Anomalies`, `Open Alerts`, and one time-series trend chart (empty state when no data is uploaded).
-5. **Alerts Table:** Time, Source IP, Severity (`Critical`/`High` red, `Medium` amber, `Low` grey), Score, and Status (`Open`, `Blocked (Simulated)`, `Resolved`, `False Positive`), with filters and pagination.
-6. **Alert Detail:** Plain-English explanation comparing observed values against the uploaded batch's normal baseline, plus working actions: **Block IP (Simulated)**, **Resolve**, and **False positive**.
-7. **Action History:** Chronological audit log of every action taken in Firestore.
+3. **Hybrid Detection & Smart Auto-Triage:** Fits `StandardScaler` + `IsolationForest` directly on each uploaded dataset **and** runs deterministic security rules (Brute Force, Suspicious Backdoor/C2 Port, Traffic Flood, Repeated Failed Logins) on every row so high-volume attacks are caught regardless of sensitivity. Optional **Smart Auto-Triage** (default `ON`) automatically marks clear external attacks as `Auto-Blocked (Simulated)`, low-risk minor spikes as `Auto-Resolved`, and leaves ambiguous cases (e.g., large outbound transfers or internal LAN hosts) as `Open` for review.
+4. **Dashboard:** `Total Events`, `Anomalies`, `Open Alerts`, one time-series trend chart, and a 1-click **Try Sample Logs (25 Rows)** empty state.
+5. **Alerts Table:** Time, Source IP & Attack Type, Severity (`Critical`/`High` red, `Medium` amber, `Low` grey), Score, and Status (`Open`, `Auto-Blocked (Simulated)`, `Auto-Resolved`, `Blocked (Simulated)`, `Resolved`, `False Positive`), with search, filters, and pagination.
+6. **Alert Detail:** Plain-English explanation comparing observed values against the uploaded batch's normal baseline, Smart Triage decision/recommendation with confidence, detection source (`ML`, `Rule`, or `ML + Rule`), plus working actions: **Block IP (Simulated)**, **Resolve**, **False positive**, and **Reopen** (1-click undo/override).
+7. **Action History:** Chronological audit log of both manual and `Auto` triage actions in Firestore, with action filters and search.
 
 ## API Endpoints
 
@@ -22,12 +22,13 @@ A simplified, full-stack anomaly detection tool built with React, Tailwind CSS, 
 | `GET` | `/api/dashboard/summary` | `total_events`, `anomalies`, `open_alerts` |
 | `GET` | `/api/dashboard/charts` | Single time-series `trend` array |
 | `GET` | `/api/uploads` | Recent uploads for signed-in user |
-| `POST` | `/api/uploads` | Validate CSV/JSON upload, fit `IsolationForest`, persist events & alerts |
+| `POST` | `/api/uploads` | Validate CSV/JSON upload, run hybrid ML + rule detection, optionally auto-triage (`auto_triage=true\|false`), persist events/alerts/history |
+| `POST` | `/api/uploads/sample` | Explicitly analyze the 25-row sample CSV (`auto_triage=true\|false`) |
 | `GET` | `/api/uploads/sample/<csv\|json>` | Download static sample log file |
 | `GET` | `/api/alerts` | Filtered, paginated alerts list |
-| `GET` | `/api/alerts/<id>` | Alert details with feature comparisons vs. normal |
-| `POST` | `/api/alerts/<id>/actions` | `block_ip_simulated`, `resolve`, or `false_positive` |
-| `GET` | `/api/history` | Paginated action history |
+| `GET` | `/api/alerts/<id>` | Alert details with feature comparisons vs. normal and triage reasoning |
+| `POST` | `/api/alerts/<id>/actions` | `block_ip_simulated`, `resolve`, `false_positive`, or `reopen` |
+| `GET` | `/api/history` | Filtered, paginated action history (manual + automatic) |
 
 ## Local Setup
 

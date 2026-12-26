@@ -69,16 +69,24 @@ def parse_timestamp(value: Any) -> str:
 
 
 def _parse_num(raw: Any, name: str, default: float, min_val: float, max_val: float, is_int: bool = False):
-    if raw is None or str(raw).strip() == "":
+    if raw is None:
         return int(default) if is_int else float(default)
+    if isinstance(raw, (dict, list)):
+        raise ValueError(f"{name} must be numeric")
     if isinstance(raw, bool):
         raise ValueError(f"{name} must be numeric (got boolean '{raw}')")
     try:
+        raw_str = str(raw).strip()
+    except (ValueError, OverflowError):
+        raise ValueError(f"{name} is out of numeric range")
+    if raw_str == "":
+        return int(default) if is_int else float(default)
+    try:
         val = float(raw)
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} must be numeric (got '{raw}')")
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{name} must be numeric (got value too large or invalid)")
     if not math.isfinite(val):
-        raise ValueError(f"{name} must be a finite number (got '{raw}')")
+        raise ValueError(f"{name} must be a finite number")
     if val < min_val or val > max_val:
         raise ValueError(f"{name} must be between {min_val} and {max_val}")
     return int(round(val)) if (is_int and val.is_integer()) else (int(val) if is_int else round(val, 2))
@@ -97,26 +105,47 @@ def validate_log_row(row: dict[str, Any], row_num: int) -> tuple[dict[str, Any] 
     # Normalize keys to lowercase stripped strings
     norm = {str(k).strip().lower(): v for k, v in row.items() if k is not None}
 
-    missing = [col for col in REQUIRED_COLUMNS if col not in norm or str(norm[col] or "").strip() == ""]
-    if missing:
-        return None, f"Row {row_num}: missing required field(s): {', '.join(sorted(missing))}", warning
+    for col in REQUIRED_COLUMNS:
+        raw_v = norm.get(col)
+        if col not in norm or raw_v is None or isinstance(raw_v, (dict, list)):
+            return None, f"Row {row_num}: missing or invalid required field '{col}'", warning
+        try:
+            if not str(raw_v).strip():
+                return None, f"Row {row_num}: missing required field(s): {col}", warning
+        except (ValueError, OverflowError):
+            return None, f"Row {row_num}: invalid required field '{col}'", warning
 
     try:
         timestamp = parse_timestamp(norm.get("timestamp"))
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
         return None, f"Row {row_num}: {exc}", warning
 
-    source_ip = str(norm.get("source_ip", "")).strip()
+    try:
+        source_ip = str(norm.get("source_ip", "")).strip()
+    except (ValueError, OverflowError):
+        return None, f"Row {row_num}: invalid source_ip", warning
     if not is_valid_ip(source_ip):
-        return None, f"Row {row_num}: invalid source_ip '{source_ip}'", warning
+        return None, f"Row {row_num}: invalid source_ip '{source_ip[:64]}'", warning
 
-    dest_ip_raw = str(norm.get("dest_ip", "") or "").strip()
+    dest_raw_obj = norm.get("dest_ip", "")
+    if isinstance(dest_raw_obj, (dict, list)):
+        return None, f"Row {row_num}: invalid dest_ip", warning
+    try:
+        dest_ip_raw = str(dest_raw_obj or "").strip()
+    except (ValueError, OverflowError):
+        return None, f"Row {row_num}: invalid dest_ip", warning
     if dest_ip_raw and not is_valid_ip(dest_ip_raw):
-        return None, f"Row {row_num}: invalid dest_ip '{dest_ip_raw}'", warning
+        return None, f"Row {row_num}: invalid dest_ip '{dest_ip_raw[:64]}'", warning
 
-    protocol = str(norm.get("protocol", "TCP") or "TCP").strip().upper()
+    proto_raw_obj = norm.get("protocol", "TCP")
+    if isinstance(proto_raw_obj, (dict, list)):
+        return None, f"Row {row_num}: unsupported protocol", warning
+    try:
+        protocol = str(proto_raw_obj or "TCP").strip().upper()
+    except (ValueError, OverflowError):
+        return None, f"Row {row_num}: unsupported protocol", warning
     if protocol not in VALID_PROTOCOLS:
-        return None, f"Row {row_num}: unsupported protocol '{protocol}'", warning
+        return None, f"Row {row_num}: unsupported protocol '{protocol[:32]}'", warning
 
     try:
         dest_port = _parse_num(norm.get("dest_port"), "dest_port", *NUMERIC_DEFAULTS["dest_port"], is_int=True)
@@ -124,7 +153,7 @@ def validate_log_row(row: dict[str, Any], row_num: int) -> tuple[dict[str, Any] 
         bytes_transferred = _parse_num(norm.get("bytes_transferred"), "bytes_transferred", *NUMERIC_DEFAULTS["bytes_transferred"], is_int=True)
         duration_ms = _parse_num(norm.get("duration_ms"), "duration_ms", *NUMERIC_DEFAULTS["duration_ms"], is_int=False)
         failed_attempts = _parse_num(norm.get("failed_attempts"), "failed_attempts", *NUMERIC_DEFAULTS["failed_attempts"], is_int=True)
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
         return None, f"Row {row_num}: {exc}", warning
 
     return {
@@ -140,8 +169,8 @@ def validate_log_row(row: dict[str, Any], row_num: int) -> tuple[dict[str, Any] 
     }, None, warning
 
 
-def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[str, Any]], list[str], str]:
-    """Parse and validate CSV or JSON log bytes. Returns (valid_rows, messages, file_format)."""
+def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[str, Any]], list[str], str, int]:
+    """Parse and validate CSV or JSON log bytes. Returns (valid_rows, messages, file_format, skipped_count)."""
     lower = (filename or "").lower()
     if lower.endswith(".csv"):
         fmt = "csv"
@@ -160,31 +189,38 @@ def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[
 
     raw_rows: list[Any]
     if fmt == "csv":
-        reader = csv.DictReader(io.StringIO(text))
-        if not reader.fieldnames:
-            raise ValueError("CSV file is missing a header row.")
-        normalized_headers = [h.strip().lower() for h in reader.fieldnames if h and h.strip()]
-        seen: set[str] = set()
-        dups: list[str] = []
-        for h in normalized_headers:
-            if h in seen and h not in dups:
-                dups.append(h)
-            seen.add(h)
-        if dups:
-            raise ValueError(f"CSV header contains duplicate column(s): {', '.join(dups)}")
-        missing_headers = REQUIRED_COLUMNS - set(normalized_headers)
-        if missing_headers:
-            raise ValueError(f"CSV header is missing required column(s): {', '.join(sorted(missing_headers))}")
-        # Skip completely blank lines
-        raw_rows = [
-            r for r in reader
-            if any(str(v or "").strip() for k, v in r.items() if k is not None)
-        ]
+        try:
+            reader = csv.DictReader(io.StringIO(text))
+            if not reader.fieldnames:
+                raise ValueError("CSV file is missing a header row.")
+            normalized_headers = [h.strip().lower() for h in reader.fieldnames if h and h.strip()]
+            seen: set[str] = set()
+            dups: list[str] = []
+            for h in normalized_headers:
+                if h in seen and h not in dups:
+                    dups.append(h)
+                seen.add(h)
+            if dups:
+                raise ValueError(f"CSV header contains duplicate column(s): {', '.join(dups)}")
+            missing_headers = REQUIRED_COLUMNS - set(normalized_headers)
+            if missing_headers:
+                raise ValueError(f"CSV header is missing required column(s): {', '.join(sorted(missing_headers))}")
+            # Skip completely blank lines
+            raw_rows = [
+                r for r in reader
+                if any(str(v or "").strip() for k, v in r.items() if k is not None)
+            ]
+        except csv.Error as exc:
+            raise ValueError(f"Malformed CSV file (or field exceeds maximum allowed size): {exc}")
     else:
         try:
             parsed = json.loads(text)
         except json.JSONDecodeError as exc:
             raise ValueError(f"Invalid JSON format: {exc.msg}")
+        except RecursionError:
+            raise ValueError("JSON file is nested too deeply to parse safely.")
+        except (OverflowError, ValueError) as exc:
+            raise ValueError(f"JSON file contains invalid or out-of-range numeric values: {exc}")
         if isinstance(parsed, dict) and isinstance(parsed.get("events"), list):
             raw_rows = parsed["events"]
         elif isinstance(parsed, list):
@@ -199,9 +235,11 @@ def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[
 
     valid: list[dict[str, Any]] = []
     messages: list[str] = []
+    skipped_count = 0
     for idx, row in enumerate(raw_rows, start=1):
         clean, err, warn = validate_log_row(row, idx)
         if err:
+            skipped_count += 1
             if len(messages) < 25:
                 messages.append(err)
             elif len(messages) == 25:
@@ -214,7 +252,7 @@ def parse_uploaded_logs(filename: str, content_bytes: bytes) -> tuple[list[dict[
                 elif len(messages) == 25:
                     messages.append("Additional validation messages omitted.")
 
-    return valid, messages, fmt
+    return valid, messages, fmt, skipped_count
 
 
 def clamp_pagination(page_arg: Any, per_page_arg: Any, max_per_page: int = 100) -> tuple[int, int]:

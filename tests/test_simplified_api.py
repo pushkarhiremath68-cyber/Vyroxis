@@ -367,3 +367,127 @@ def test_dashboard_48h_grouping_and_partial_json_upload(env):
 
     trend = client.get("/api/dashboard/charts", headers=headers).get_json()["trend"]
     assert all(":00" in pt["label"] for pt in trend)  # Hourly labels, not daily
+
+
+def test_high_volume_attacks_all_caught_regardless_of_sensitivity():
+    from app.services.detector import detect_anomalies
+
+    def _build_batch(attack_count: int, attack_template: dict) -> list[dict]:
+        rows = []
+        for i in range(100 - attack_count):
+            rows.append({
+                "timestamp": f"2026-12-25T08:{i % 60:02d}:00Z",
+                "source_ip": f"10.0.1.{(i % 200) + 1}",
+                "dest_ip": "142.250.190.78",
+                "protocol": "HTTPS",
+                "dest_port": 443,
+                "packet_count": 20 + (i % 6),
+                "bytes_transferred": 12000 + (i % 5) * 500,
+                "duration_ms": 300 + (i % 40),
+                "failed_attempts": 0,
+            })
+        for j in range(attack_count):
+            rows.append({
+                "timestamp": f"2026-12-25T09:{j % 60:02d}:00Z",
+                "source_ip": f"198.51.100.{(j % 200) + 1}",
+                **attack_template,
+            })
+        return rows
+
+    ssh_attack = {
+        "dest_ip": "10.0.1.5",
+        "protocol": "SSH",
+        "dest_port": 22,
+        "packet_count": 380,
+        "bytes_transferred": 74500,
+        "duration_ms": 910,
+        "failed_attempts": 36,
+    }
+    for n_attacks in (10, 30, 40):
+        batch = _build_batch(n_attacks, ssh_attack)
+        for sens in (0.05, 0.10, 0.20):
+            _, alerts, baseline = detect_anomalies(batch, contamination=sens)
+            caught = [a for a in alerts if a["source_ip"].startswith("198.51.100.")]
+            assert len(caught) == n_attacks, f"Missed SSH attacks: {len(caught)}/{n_attacks} at sens={sens}"
+            assert all(a["severity"] == "Critical" for a in caught)
+            assert all(a["triage_decision"] == "auto_block_simulated" for a in caught)
+            assert baseline["failed_attempts"]["mean"] == 0.0
+
+    # Flood (30/100) and backdoor port 4444 (30/100) are also caught 100%
+    flood_attack = {
+        "dest_ip": "10.0.1.10",
+        "protocol": "UDP",
+        "dest_port": 80,
+        "packet_count": 5200,
+        "bytes_transferred": 2650000,
+        "duration_ms": 280,
+        "failed_attempts": 0,
+    }
+    _, flood_alerts, _ = detect_anomalies(_build_batch(30, flood_attack), contamination=0.05)
+    assert len([a for a in flood_alerts if a["source_ip"].startswith("198.51.100.")]) == 30
+
+    c2_attack = {
+        "dest_ip": "10.0.1.12",
+        "protocol": "TCP",
+        "dest_port": 4444,
+        "packet_count": 640,
+        "bytes_transferred": 24800,
+        "duration_ms": 180,
+        "failed_attempts": 14,
+    }
+    _, c2_alerts, _ = detect_anomalies(_build_batch(30, c2_attack), contamination=0.05)
+    assert len([a for a in c2_alerts if a["source_ip"].startswith("198.51.100.")]) == 30
+
+
+def test_exact_skipped_count_and_parser_crash_protection(env):
+    client, _ = env
+    headers = {"Authorization": "Bearer valid-token-user-a"}
+
+    # 10 valid rows + 200 invalid rows -> skipped_rows must be 200 (not capped at 26!)
+    lines = ["timestamp,source_ip"]
+    lines += [f"2026-12-25T10:{i:02d}:00Z,10.0.0.{i+1}" for i in range(10)]
+    lines += ["bad-date,not-an-ip" for _ in range(200)]
+    resp = client.post(
+        "/api/uploads",
+        headers=headers,
+        data={"file": (io.BytesIO("\n".join(lines).encode("utf-8")), "many_bad.csv")},
+        content_type="multipart/form-data",
+    )
+    assert resp.status_code == 201
+    up = resp.get_json()["upload"]
+    assert up["valid_rows"] == 10
+    assert up["skipped_rows"] == 200
+    assert up["total_rows"] == 210
+    assert len(resp.get_json()["validation_errors"]) == 26
+
+    # Giant CSV field (>131072 bytes triggers csv.Error -> must return 400, not 500)
+    huge_csv = ("timestamp,source_ip\n2026-12-25T10:00:00Z," + ("1" * 200000) + "\n").encode("utf-8")
+    r_csv = client.post(
+        "/api/uploads",
+        headers=headers,
+        data={"file": (io.BytesIO(huge_csv), "huge_field.csv")},
+        content_type="multipart/form-data",
+    )
+    assert r_csv.status_code == 400
+
+    # Deeply nested JSON (triggers RecursionError -> must return 400, not 500)
+    nested_json = (("[" * 3000) + ("]" * 3000)).encode("utf-8")
+    r_nest = client.post(
+        "/api/uploads",
+        headers=headers,
+        data={"file": (io.BytesIO(nested_json), "deep.json")},
+        content_type="multipart/form-data",
+    )
+    assert r_nest.status_code == 400
+
+    # Huge JSON integer (10**400 triggers OverflowError on float() -> must return 400, not 500)
+    big_num = "1" + ("0" * 400)
+    overflow_json = (f'[{{"timestamp":"2026-12-25T10:00:00Z","source_ip":"10.0.0.1","bytes_transferred":{big_num}}}]').encode("utf-8")
+    r_ovf = client.post(
+        "/api/uploads",
+        headers=headers,
+        data={"file": (io.BytesIO(overflow_json), "overflow.json")},
+        content_type="multipart/form-data",
+    )
+    assert r_ovf.status_code == 400
+    assert "no valid" in r_ovf.get_json()["error"].lower()

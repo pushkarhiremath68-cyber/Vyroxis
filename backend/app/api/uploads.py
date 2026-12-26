@@ -47,7 +47,7 @@ def _process_and_persist(
 ):
     clean_name = safe_filename(filename)
     try:
-        valid_rows, messages, fmt = parse_uploaded_logs(clean_name, content)
+        valid_rows, messages, fmt, skipped_count = parse_uploaded_logs(clean_name, content)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -100,6 +100,8 @@ def _process_and_persist(
                 "failed_attempts": ev["failed_attempts"],
                 "anomaly_score": ev["anomaly_score"],
                 "is_anomaly": ev["is_anomaly"],
+                "ml_anomaly": ev.get("ml_anomaly", ev["is_anomaly"]),
+                "detection_source": ev.get("detection_source", "ML"),
                 "severity": ev["severity"],
             },
             False,
@@ -153,6 +155,7 @@ def _process_and_persist(
                 "protocol": al["protocol"],
                 "severity": al["severity"],
                 "category": al.get("category", "Unusual Traffic Pattern"),
+                "detection_source": al.get("detection_source", "ML"),
                 "anomaly_score": al["anomaly_score"],
                 "status": status,
                 "is_auto_triaged": is_auto_triaged,
@@ -196,7 +199,6 @@ def _process_and_persist(
                 False,
             ))
 
-    skipped_count = len(row_errors)
     upload_doc = {
         "ownerId": uid,
         "seq": seq,

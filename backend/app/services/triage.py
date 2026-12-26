@@ -72,6 +72,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
         if not src_internal:
             return {
                 "category": "Suspicious Backdoor / C2 Port",
+                "rule_triggered": True,
                 "severity": severity,
                 "triage_decision": "auto_block_simulated",
                 "triage_confidence": "High",
@@ -84,6 +85,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
             }
         return {
             "category": "Suspicious Backdoor / C2 Port",
+            "rule_triggered": True,
             "severity": severity,
             "triage_decision": "needs_review",
             "triage_confidence": "Medium",
@@ -101,6 +103,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
         if not src_internal:
             return {
                 "category": "Brute Force Attack",
+                "rule_triggered": True,
                 "severity": severity,
                 "triage_decision": "auto_block_simulated",
                 "triage_confidence": "High",
@@ -113,6 +116,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
             }
         return {
             "category": "Brute Force Attack",
+            "rule_triggered": True,
             "severity": severity,
             "triage_decision": "needs_review",
             "triage_confidence": "Medium",
@@ -130,6 +134,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
         if not src_internal:
             return {
                 "category": "Traffic Flood (DDoS Pattern)",
+                "rule_triggered": True,
                 "severity": severity,
                 "triage_decision": "auto_block_simulated",
                 "triage_confidence": "High",
@@ -142,6 +147,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
             }
         return {
             "category": "Traffic Flood (DDoS Pattern)",
+            "rule_triggered": True,
             "severity": severity,
             "triage_decision": "needs_review",
             "triage_confidence": "Medium",
@@ -158,6 +164,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
         severity = _max_severity(severity, "High" if not is_common_port else "Medium")
         return {
             "category": "Large Outbound Transfer",
+            "rule_triggered": False,
             "severity": severity,
             "triage_decision": "needs_review",
             "triage_confidence": "Medium",
@@ -174,6 +181,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
         severity = _max_severity(severity, "Medium")
         return {
             "category": "Repeated Failed Logins",
+            "rule_triggered": True,
             "severity": severity,
             "triage_decision": "needs_review",
             "triage_confidence": "Medium",
@@ -190,6 +198,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
         severity = _max_severity(severity, "Medium")
         return {
             "category": "Unusual Port Activity",
+            "rule_triggered": False,
             "severity": severity,
             "triage_decision": "needs_review",
             "triage_confidence": "Low",
@@ -212,6 +221,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
     ):
         return {
             "category": "Minor Traffic Spike",
+            "rule_triggered": False,
             "severity": "Low",
             "triage_decision": "auto_resolve",
             "triage_confidence": "Medium",
@@ -225,6 +235,7 @@ def classify_and_triage(row: dict, derived: dict, base_severity: str) -> dict:
 
     return {
         "category": "Unusual Traffic Pattern",
+        "rule_triggered": False,
         "severity": severity,
         "triage_decision": "needs_review",
         "triage_confidence": "Low",

@@ -122,8 +122,25 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
     preds = model.fit_predict(X_scaled)
     scores = model.decision_function(X_scaled)
 
-    # Normal baseline computed strictly from non-anomalous rows (fallback to all rows if needed)
-    normal_mask = preds == 1
+    flagged_scores = scores[preds == -1]
+
+    # Evaluate deterministic rules on EVERY row so high-volume attacks (e.g., 30-40% brute force)
+    # are always detected even when Isolation Forest treats them as frequent/inliers.
+    base_severities = [
+        _severity_from_score(round(float(scores[i]), 4), flagged_scores) if bool(preds[i] == -1) else "Low"
+        for i in range(len(rows))
+    ]
+    triage_results = [
+        classify_and_triage(rows[i], enriched[i], base_severities[i])
+        for i in range(len(rows))
+    ]
+    is_flagged = [
+        bool(preds[i] == -1) or bool(triage_results[i].get("rule_triggered"))
+        for i in range(len(rows))
+    ]
+
+    # Normal baseline computed strictly from rows flagged by NEITHER ML nor deterministic rules
+    normal_mask = np.asarray([not flag for flag in is_flagged], dtype=bool)
     ref_matrix = raw_matrix[normal_mask] if np.any(normal_mask) else raw_matrix
 
     baseline = {}
@@ -136,20 +153,33 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
             "std": round(float(np.std(col_vals)), 4),
         }
 
-    flagged_scores = scores[preds == -1]
     scored_events: list[dict] = []
     alerts: list[dict] = []
 
     for idx, row in enumerate(rows):
-        is_anomaly = bool(preds[idx] == -1)
+        ml_flagged = bool(preds[idx] == -1)
+        triage = triage_results[idx]
+        rule_hit = bool(triage.get("rule_triggered"))
+        is_anomaly = ml_flagged or rule_hit
         score = round(float(scores[idx]), 4)
-        severity = _severity_from_score(score, flagged_scores) if is_anomaly else "Low"
+        severity = triage["severity"] if is_anomaly else "Low"
+
+        if ml_flagged and rule_hit:
+            detection_source = "ML + Rule"
+        elif rule_hit:
+            detection_source = "Rule"
+        elif ml_flagged:
+            detection_source = "ML"
+        else:
+            detection_source = "Normal"
 
         event_record = {
             **row,
             "derived_features": enriched[idx],
             "anomaly_score": score,
             "is_anomaly": is_anomaly,
+            "ml_anomaly": ml_flagged,
+            "detection_source": detection_source,
             "severity": severity,
         }
         scored_events.append(event_record)
@@ -213,7 +243,13 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
             reason_candidates.sort(key=lambda item: item[0], reverse=True)
             top_reasons = [text for _, text in reason_candidates[:3]]
 
-            if top_reasons:
+            if rule_hit and not ml_flagged:
+                prefix = f"Flagged by security rule ({triage['category']})"
+                if top_reasons:
+                    explanation = prefix + ": " + "; ".join(top_reasons) + "."
+                else:
+                    explanation = prefix + ": " + triage["triage_reason"]
+            elif top_reasons:
                 explanation = "Flagged because " + "; ".join(top_reasons) + "."
             else:
                 top_f = comparisons[0]
@@ -222,9 +258,6 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
                     f"(largest difference: {top_f['label']} {_fmt_num(top_f['observed'])} vs normal avg {_fmt_num(top_f['normal_mean'])})."
                 )
 
-            triage = classify_and_triage(row, enriched[idx], severity)
-            event_record["severity"] = triage["severity"]
-
             alerts.append({
                 "event_index": idx,
                 "timestamp": row["timestamp"],
@@ -232,8 +265,9 @@ def detect_anomalies(rows: list[dict], contamination: float = 0.10) -> tuple[lis
                 "dest_ip": row["dest_ip"],
                 "dest_port": row["dest_port"],
                 "protocol": row["protocol"],
-                "severity": triage["severity"],
+                "severity": severity,
                 "category": triage["category"],
+                "detection_source": detection_source,
                 "triage_decision": triage["triage_decision"],
                 "triage_confidence": triage["triage_confidence"],
                 "triage_reason": triage["triage_reason"],
